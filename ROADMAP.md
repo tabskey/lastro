@@ -3,6 +3,7 @@
 > v0.3. Detalhes técnicos estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
 > Cada ticket é pequeno, cabe em uma tarefa e vira um commit semântico.
 > Formato: `ID · repo · título`, com os critérios de aceite logo abaixo.
+> **Critério padrão:** todo ticket que toca infraestrutura (banco, fila, Mongo) só fecha **validado contra o serviço real do compose**. Isso pega erro de connection string, tipo de coluna ou collation, que só aparece no serviço de verdade.
 
 **Legenda de status:** `[ ]` a fazer · `[~]` em andamento · `[x]` feito
 
@@ -39,7 +40,7 @@
 - [x] **T-102 · Entidade `Customer` e regras de domínio**
   - Idade mínima de 18 anos, renda maior ou igual a 0, e-mail normalizado.
   - Testes unitários das regras.
-- [~] **T-103 · Persistência com EF Core**
+- [x] **T-103 · Persistência com EF Core**
   - `DbContext`, mapeamento e migration inicial.
   - Índices únicos em CPF e e-mail.
 - [ ] **T-104 · `POST /api/v1/clientes`**
