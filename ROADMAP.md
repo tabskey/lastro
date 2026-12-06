@@ -10,7 +10,7 @@
 
 ## Fase 0 — Fundação
 
-- [ ] **T-001 · lastro · Estrutura do repo guarda-chuva**
+- [x] **T-001 · lastro · Estrutura do repo guarda-chuva**
   - README com visão geral, links para os 4 repos e espaço para prints/GIF das telas no topo.
   - `ARCHITECTURE.md` e `ROADMAP.md` versionados.
   - `.gitignore` com os arquivos de IA (`.claude/`, `CLAUDE.md`, skills).
@@ -39,7 +39,7 @@
 - [x] **T-102 · Entidade `Customer` e regras de domínio**
   - Idade mínima de 18 anos, renda maior ou igual a 0, e-mail normalizado.
   - Testes unitários das regras.
-- [ ] **T-103 · Persistência com EF Core**
+- [~] **T-103 · Persistência com EF Core**
   - `DbContext`, mapeamento e migration inicial.
   - Índices únicos em CPF e e-mail.
 - [ ] **T-104 · `POST /api/v1/clientes`**

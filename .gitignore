@@ -55,3 +55,8 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# AI / agent files
+.claude/
+CLAUDE.md
+/skills/
