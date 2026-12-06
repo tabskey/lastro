@@ -43,7 +43,7 @@
 - [x] **T-103 · Persistência com EF Core**
   - `DbContext`, mapeamento e migration inicial.
   - Índices únicos em CPF e e-mail.
-- [ ] **T-104 · `POST /api/v1/clientes`**
+- [x] **T-104 · `POST /api/v1/clientes`**
   - Valida o request.
   - Cadastra e responde `201` com `Location`.
   - Responde `409` para CPF ou e-mail duplicado e `400` com ProblemDetails.
