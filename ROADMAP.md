@@ -58,6 +58,7 @@
 - [ ] **T-108 · Mascaramento de CPF nos logs**
   - Enricher/destructuring do Serilog.
   - Teste garantindo que o CPF nunca sai completo.
+  - Inclui mensagens de exceção do SQL Server (violação de índice único traz o valor da chave), mesmo com o log do EF Core em `Debug`.
 
 ## Fase 2 — Autenticação (`lastro-customers`)
 
