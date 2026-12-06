@@ -1,0 +1,196 @@
+# Lastro — Roadmap
+
+> v0.3. Detalhes técnicos estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
+> Cada ticket é pequeno, cabe em uma tarefa e vira um commit semântico.
+> Formato: `ID · repo · título`, com os critérios de aceite logo abaixo.
+
+**Legenda de status:** `[ ]` a fazer · `[~]` em andamento · `[x]` feito
+
+---
+
+## Fase 0 — Fundação
+
+- [ ] **T-001 · lastro · Estrutura do repo guarda-chuva**
+  - README com visão geral, links para os 4 repos e espaço para prints/GIF das telas no topo.
+  - `ARCHITECTURE.md` e `ROADMAP.md` versionados.
+  - `.gitignore` com os arquivos de IA (`.claude/`, `CLAUDE.md`, skills).
+- [ ] **T-002 · lastro · docker-compose de dependências**
+  - Sobe RabbitMQ (com management e delayed exchange), SQL Server e MongoDB.
+  - Healthchecks configurados; `docker compose up` sobe tudo sem erro.
+  - Arquivo `.env.example` com todas as variáveis.
+- [ ] **T-003 · lastro · Template de PR e convenção de commits**
+  - `.github/pull_request_template.md` (contexto, mudança, como testar, impacto no roadmap).
+  - Seção sobre commits semânticos no README.
+- [ ] **T-004 · todos os serviços · Esqueleto .NET 10**
+  - Solution com `Api` (Minimal API) e `UnitTests` (xUnit).
+  - Serilog, `/health` e `.editorconfig`.
+  - `TreatWarningsAsErrors` ligado.
+  - README inicial (o que o serviço faz e como rodar).
+  - `.gitignore` com os arquivos de IA.
+- [ ] **T-005 · todos os serviços · Pipeline de CI**
+  - Format check, build e test com coverlet.
+  - O pipeline falha com cobertura abaixo de 80% (Domain + Features).
+
+## Fase 1 — Cadastro de clientes (`lastro-customers`)
+
+- [ ] **T-101 · Validador de CPF**
+  - Valida dígitos verificadores e rejeita sequências repetidas (`111.111.111-11`).
+  - Testes `[Theory]` com CPFs válidos e inválidos.
+- [ ] **T-102 · Entidade `Customer` e regras de domínio**
+  - Idade mínima de 18 anos, renda maior ou igual a 0, e-mail normalizado.
+  - Testes unitários das regras.
+- [ ] **T-103 · Persistência com EF Core**
+  - `DbContext`, mapeamento e migration inicial.
+  - Índices únicos em CPF e e-mail.
+- [ ] **T-104 · `POST /api/v1/clientes`**
+  - Valida o request.
+  - Cadastra e responde `201` com `Location`.
+  - Responde `409` para CPF ou e-mail duplicado e `400` com ProblemDetails.
+- [ ] **T-105 · Outbox + publicação de `ClienteCadastrado`**
+  - MassTransit com o outbox do EF Core: o evento só sai depois do commit.
+  - Teste com o harness verificando a publicação.
+- [ ] **T-106 · `GET /api/v1/clientes/{id}`**
+  - Responde `200` ou `404`.
+  - O CPF sai mascarado na resposta.
+- [ ] **T-107 · Rate limiting no cadastro**
+  - Janela deslizante por IP; acima do limite, `429` com `Retry-After`.
+- [ ] **T-108 · Mascaramento de CPF nos logs**
+  - Enricher/destructuring do Serilog.
+  - Teste garantindo que o CPF nunca sai completo.
+
+## Fase 2 — Autenticação (`lastro-customers`)
+
+- [ ] **T-201 · Hash de senha e política mínima**
+  - `PasswordHasher<T>`; a senha nunca aparece em log nem em resposta.
+- [ ] **T-202 · Emissão de JWT RS256**
+  - Chave privada vinda da configuração.
+  - Claims: `sub` (CustomerId) e `name`. Expira em 15 minutos.
+- [ ] **T-203 · `POST /api/v1/auth/login`**
+  - Devolve o access token no corpo e o refresh token num cookie `httpOnly` + `Secure` + `SameSite=Strict`, com `Path=/api/v1/auth`.
+  - Credencial inválida responde `401` genérico, sem dizer se o erro foi no e-mail ou na senha.
+  - Rate limit aplicado.
+- [ ] **T-204 · `POST /api/v1/auth/refresh` com rotação**
+  - Lê o refresh token do cookie (guardado com hash no banco).
+  - Cada uso gera um par novo.
+  - Reuso de um token já usado revoga toda a família.
+- [ ] **T-205 · `POST /api/v1/auth/logout`**
+  - Revoga o refresh token e limpa o cookie.
+- [ ] **T-206 · Validação de JWT nas outras APIs**
+  - Configuração `JwtBearer` com a chave pública.
+  - Política "dono do recurso": o `{clienteId}` da rota precisa bater com o `sub`, senão `404`.
+  - Documentado para reaproveitar em proposals e cards.
+- [ ] **T-207 · Proteger `GET /clientes/{id}`**
+  - Exige JWT e aplica a política de dono.
+
+## Fase 3 — Proposta de crédito (`lastro-proposals`)
+
+- [ ] **T-301 · `CreditPolicy` (tabela de faixas)**
+  - Devolve status, `MaxCards` e `LimitPerCard`.
+  - Testes nas bordas: 0, 100, 101, 500, 501 e 1000.
+  - Score fora do intervalo 0–1000 lança exceção.
+- [ ] **T-302 · `IScoreProvider` + fórmula renda/idade**
+  - Fórmula do ARCHITECTURE §8.1.
+  - Testes com exemplos e com as bordas de idade e renda.
+- [ ] **T-303 · `FakeBureauScoreProvider`**
+  - Responde os CPFs de demonstração com score fixo.
+  - Qualquer outro CPF cai na fórmula.
+  - Registrado no DI por configuração.
+- [ ] **T-304 · Modo caos do bureau**
+  - `Bureau:FailureRate` e `Bureau:LatencyMs`, desligados por padrão.
+  - Testes com aleatoriedade injetável (sem flaky).
+- [ ] **T-305 · Entidade `Proposal` e persistência**
+  - EF Core + migration.
+  - Índice único em `CustomerId`.
+- [ ] **T-306 · Consumer de `ClienteCadastrado`**
+  - Consulta o bureau, aplica a política, salva e publica `PropostaGerada` via outbox.
+  - Idempotente: um evento repetido não gera nova proposta.
+- [ ] **T-307 · Resiliência do consumer**
+  - Retry com intervalos, delayed redelivery, Kill Switch e fila `_error`.
+  - Teste com o harness simulando falha do bureau.
+- [ ] **T-308 · `GET /api/v1/propostas/{clienteId}`**
+  - Exige JWT e checagem de dono.
+  - Responde `404` enquanto a proposta não existe.
+
+## Fase 4 — Emissão de cartões (`lastro-cards`)
+
+- [ ] **T-401 · Gerador de número de cartão**
+  - Luhn válido, com BIN de teste.
+  - Expõe apenas os últimos 4 dígitos.
+  - Testes do Luhn.
+- [ ] **T-402 · Regra de direito e emissão**
+  - A partir de `PropostaGerada`, monta o direito do cliente (`MaxCards`, `LimitPerCard`) e o 1º cartão.
+  - Testes por faixa.
+- [ ] **T-403 · Persistência no MongoDB**
+  - Um documento por cliente.
+  - Índice único em `proposalId`.
+- [ ] **T-404 · Consumer de `PropostaGerada`**
+  - Na aprovação, grava o direito e emite o 1º cartão.
+  - Idempotente: um evento repetido não gera cartões novos.
+- [ ] **T-405 · Resiliência do consumer**
+  - Retry, redelivery, Kill Switch e fila `_error`.
+- [ ] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
+  - Exige JWT e checagem de dono.
+  - Devolve os cartões mascarados, quantos ainda podem ser pedidos e o limite por cartão.
+- [ ] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
+  - Responde `201` quando emite, `409` quando o cliente já atingiu o máximo e `404` quando não há proposta aprovada.
+  - Update atômico: só adiciona o cartão se `cards.length < maxCards`.
+  - Teste de concorrência: dois pedidos simultâneos não passam do máximo.
+
+## Fase 5 — Frontend (`lastro-web`)
+
+- [ ] **T-501 · Setup**
+  - Vite + React + TS + Tailwind.
+  - ESLint, Vitest e CI, com cobertura mínima de 80%.
+  - Proxy do Vite para `/api/*`.
+  - README inicial.
+- [ ] **T-502 · Tema claro e escuro + layout responsivo**
+  - Segue o sistema por padrão e tem um toggle que fica salvo.
+- [ ] **T-503 · Cliente HTTP com auth**
+  - Access token só em memória.
+  - Ao carregar a página, chama `/auth/refresh`.
+  - Em `401`, tenta o refresh uma vez; se falhar, manda pro login.
+- [ ] **T-504 · Tela de cadastro**
+  - Validação no cliente (CPF, e-mail, senha).
+  - Mostra os erros vindos do ProblemDetails.
+  - Login automático ao concluir.
+- [ ] **T-505 · Tela de login + logout**
+- [ ] **T-506 · Painel: status da proposta**
+  - Estados em análise, negada e aprovada.
+  - Polling com backoff e limite de tentativas.
+- [ ] **T-507 · Componente de cartão (HUD)**
+  - Mostra nome, `•••• 1234`, validade e limite.
+  - Responsivo e funcionando nos dois temas.
+- [ ] **T-508 · Botão "Pedir outro cartão"**
+  - Só aparece quando o cliente ainda tem direito a mais um.
+  - Mostra estado de carregamento e trata o `409`.
+- [ ] **T-509 · Imagem nginx**
+  - Serve o build e faz proxy de `/api/*` para os serviços.
+
+## Fase 6 — Integração, seed e entrega
+
+- [ ] **T-601 · lastro-customers · Seed de demonstração**
+  - Três usuários (negado, básico, premium), criados pelo handler de cadastro, para que os eventos fluam.
+  - Idempotente e ligado só quando `Seed:Enabled=true`.
+  - Os CPFs batem com o bureau fake.
+- [ ] **T-602 · lastro · Compose completo**
+  - Sobe as dependências, os 3 serviços e o frontend.
+  - Um comando sobe tudo.
+  - Perfil `chaos` para a demo de resiliência.
+- [ ] **T-603 · lastro · Fluxograma draw.io**
+  - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação.
+  - Exportado em `.drawio` e `.png`.
+- [ ] **T-604 · todos os repos · README final**
+  - Como rodar, variáveis de ambiente e decisões técnicas.
+  - O que acontece em cada falha (serviços).
+  - Usuários de demonstração (`lastro`).
+- [ ] **T-605 · Roteiro de demonstração**
+  - Fluxo feliz com os 3 usuários de seed.
+  - Pedido do 2º cartão.
+  - Modo caos: retry visível nos logs e mensagem indo para a `_error`.
+  - Reprocessamento da mensagem pela UI do RabbitMQ.
+
+---
+
+## Decisões em aberto que afetam o roadmap
+
+Nenhuma no momento (ver ARCHITECTURE §16).
