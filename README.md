@@ -55,6 +55,33 @@ Painel do RabbitMQ: http://localhost:15672 (usuário e senha do `.env`). Para de
 - [ROADMAP.md](ROADMAP.md): tickets e andamento
 - [DESIGN.md](DESIGN.md): design system
 
+## Contribuição e commits
+
+Commits seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo>): <resumo>`, em inglês, no imperativo. Exemplos deste projeto:
+
+```
+feat(customers): add CPF validator with check digits
+build(infra): add dependencies compose with RabbitMQ, SQL Server and MongoDB
+docs(roadmap): mark T-101 as done
+```
+
+| Tipo | Uso |
+|---|---|
+| `feat` | Funcionalidade nova |
+| `fix` | Correção de bug |
+| `test` | Testes sem mudança de código de produção |
+| `refactor` | Mudança de código sem alterar comportamento |
+| `docs` | Documentação e roadmap |
+| `chore` | Manutenção que não se encaixa nos demais |
+| `ci` | Pipeline de CI |
+| `build` | Build, dependências e compose |
+
+Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `lastro`.
+
+- Um commit por ticket em cada repo tocado; testes e implementação vão juntos.
+- Ticket do próprio `lastro`: o `[x]` no `ROADMAP.md` vai no mesmo commit do ticket. Ticket de outro repo: o `[x]` vai num commit à parte no `lastro`, `docs(roadmap): mark T-XXX as done`.
+- Mudanças de escopo do roadmap (adicionar, remover, dividir ou reordenar tickets) passam por PR usando o [template](.github/pull_request_template.md).
+
 ## Usuários de demonstração
 
 Criados pelo seed do `lastro-customers` (`Seed:Enabled=true`), pelo mesmo caminho do cadastro. As senhas entram aqui com o seed (T-601).
