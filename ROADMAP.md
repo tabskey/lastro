@@ -33,7 +33,7 @@
 
 ## Fase 1 — Cadastro de clientes (`lastro-customers`)
 
-- [ ] **T-101 · Validador de CPF**
+- [x] **T-101 · Validador de CPF**
   - Valida dígitos verificadores e rejeita sequências repetidas (`111.111.111-11`).
   - Testes `[Theory]` com CPFs válidos e inválidos.
 - [ ] **T-102 · Entidade `Customer` e regras de domínio**
