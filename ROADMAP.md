@@ -36,7 +36,7 @@
 - [x] **T-101 · Validador de CPF**
   - Valida dígitos verificadores e rejeita sequências repetidas (`111.111.111-11`).
   - Testes `[Theory]` com CPFs válidos e inválidos.
-- [ ] **T-102 · Entidade `Customer` e regras de domínio**
+- [x] **T-102 · Entidade `Customer` e regras de domínio**
   - Idade mínima de 18 anos, renda maior ou igual a 0, e-mail normalizado.
   - Testes unitários das regras.
 - [ ] **T-103 · Persistência com EF Core**
