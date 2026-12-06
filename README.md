@@ -39,7 +39,15 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 
 ## Como rodar
 
-O T-002 traz o `docker-compose` só com as dependências (RabbitMQ, SQL Server e MongoDB), com healthchecks e `.env.example`. O T-602 (compose completo) adiciona os 3 serviços e o `lastro-web`, e aí um único comando sobe tudo. Funciona com `podman compose` ou `docker compose`. Até lá, não há comando único para subir o projeto.
+O T-002 traz o `docker-compose.yml` só com as dependências (RabbitMQ com management e delayed exchange, SQL Server e MongoDB). O T-602 (compose completo) adiciona os 3 serviços e o `lastro-web`, e aí um único comando sobe tudo.
+
+```bash
+cp .env.example .env
+podman compose up -d --build   # ou: docker compose up -d --build
+podman compose ps              # aguarde os 3 containers ficarem "healthy"
+```
+
+Painel do RabbitMQ: http://localhost:15672 (usuário e senha do `.env`). Para derrubar tudo e apagar os dados: `podman compose down -v`.
 
 ## Documentação
 

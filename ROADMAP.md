@@ -14,7 +14,7 @@
   - README com visão geral, links para os 4 repos e espaço para prints/GIF das telas no topo.
   - `ARCHITECTURE.md` e `ROADMAP.md` versionados.
   - `.gitignore` com os arquivos de IA (`.claude/`, `CLAUDE.md`, skills).
-- [ ] **T-002 · lastro · docker-compose de dependências**
+- [x] **T-002 · lastro · docker-compose de dependências**
   - Sobe RabbitMQ (com management e delayed exchange), SQL Server e MongoDB.
   - Healthchecks configurados; `docker compose up` sobe tudo sem erro.
   - Arquivo `.env.example` com todas as variáveis.
