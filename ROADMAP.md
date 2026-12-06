@@ -27,7 +27,7 @@
   - `TreatWarningsAsErrors` ligado.
   - README inicial (o que o serviço faz e como rodar).
   - `.gitignore` com os arquivos de IA.
-- [ ] **T-005 · todos os serviços · Pipeline de CI**
+- [~] **T-005 · todos os serviços · Pipeline de CI**
   - Format check, build e test com coverlet.
   - O pipeline falha com cobertura abaixo de 80% (Domain + Features).
 
