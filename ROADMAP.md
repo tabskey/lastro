@@ -21,7 +21,7 @@
 - [ ] **T-003 · lastro · Template de PR e convenção de commits**
   - `.github/pull_request_template.md` (contexto, mudança, como testar, impacto no roadmap).
   - Seção sobre commits semânticos no README.
-- [ ] **T-004 · todos os serviços · Esqueleto .NET 10**
+- [~] **T-004 · todos os serviços · Esqueleto .NET 10**
   - Solution com `Api` (Minimal API) e `UnitTests` (xUnit).
   - Serilog, `/health` e `.editorconfig`.
   - `TreatWarningsAsErrors` ligado.
