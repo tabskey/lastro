@@ -53,7 +53,7 @@
 - [x] **T-106 · `GET /api/v1/clientes/{id}`**
   - Responde `200` ou `404`.
   - O CPF sai mascarado na resposta.
-- [ ] **T-107 · Rate limiting no cadastro**
+- [x] **T-107 · Rate limiting no cadastro**
   - Janela deslizante por IP; acima do limite, `429` com `Retry-After`.
 - [ ] **T-108 · Mascaramento de CPF nos logs**
   - Enricher/destructuring do Serilog.
