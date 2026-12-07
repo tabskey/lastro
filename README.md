@@ -47,6 +47,8 @@ podman compose up -d --build   # ou: docker compose up -d --build
 podman compose ps              # aguarde os 3 containers ficarem "healthy"
 ```
 
+Antes de subir os serviços, gere as chaves JWT de desenvolvimento com `scripts/dev-keys.sh` (idempotente; as chaves ficam em `secrets/`, fora do git).
+
 Painel do RabbitMQ: http://localhost:15672 (usuário e senha do `.env`). Para derrubar tudo e apagar os dados: `podman compose down -v`.
 
 ## Documentação
