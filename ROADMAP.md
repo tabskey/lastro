@@ -178,6 +178,7 @@
   - Sobe as dependências, os 3 serviços e o frontend.
   - Um comando sobe tudo.
   - Perfil `chaos` para a demo de resiliência.
+  - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
 - [ ] **T-603 · lastro · Fluxograma draw.io**
   - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação.
   - Exportado em `.drawio` e `.png`.
