@@ -43,26 +43,28 @@
 - [x] **T-103 · Persistência com EF Core**
   - `DbContext`, mapeamento e migration inicial.
   - Índices únicos em CPF e e-mail.
-- [ ] **T-104 · `POST /api/v1/clientes`**
+- [x] **T-104 · `POST /api/v1/clientes`**
   - Valida o request.
   - Cadastra e responde `201` com `Location`.
   - Responde `409` para CPF ou e-mail duplicado e `400` com ProblemDetails.
-- [ ] **T-105 · Outbox + publicação de `ClienteCadastrado`**
+- [x] **T-105 · Outbox + publicação de `ClienteCadastrado`**
   - MassTransit com o outbox do EF Core: o evento só sai depois do commit.
   - Teste com o harness verificando a publicação.
-- [ ] **T-106 · `GET /api/v1/clientes/{id}`**
+- [x] **T-106 · `GET /api/v1/clientes/{id}`**
   - Responde `200` ou `404`.
   - O CPF sai mascarado na resposta.
-- [ ] **T-107 · Rate limiting no cadastro**
+- [x] **T-107 · Rate limiting no cadastro**
   - Janela deslizante por IP; acima do limite, `429` com `Retry-After`.
-- [ ] **T-108 · Mascaramento de CPF nos logs**
+- [x] **T-108 · Mascaramento de CPF nos logs**
   - Enricher/destructuring do Serilog.
   - Teste garantindo que o CPF nunca sai completo.
+  - Inclui mensagens de exceção do SQL Server (violação de índice único traz o valor da chave), mesmo com o log do EF Core em `Debug`.
 
 ## Fase 2 — Autenticação (`lastro-customers`)
 
 - [ ] **T-201 · Hash de senha e política mínima**
   - `PasswordHasher<T>`; a senha nunca aparece em log nem em resposta.
+  - Regra: nunca logar entidades de domínio, só identificadores. Rede de segurança: política de destructuring que projeta `Customer` apenas como `Id` (e CPF mascarado, se fizer falta), sem hash, nome ou e-mail (LGPD); e-mail, quando precisar aparecer, mascarado (`t***@gmail.com`).
 - [ ] **T-202 · Emissão de JWT RS256**
   - Chave privada vinda da configuração.
   - Claims: `sub` (CustomerId) e `name`. Expira em 15 minutos.
@@ -177,6 +179,7 @@
   - Sobe as dependências, os 3 serviços e o frontend.
   - Um comando sobe tudo.
   - Perfil `chaos` para a demo de resiliência.
+  - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
 - [ ] **T-603 · lastro · Fluxograma draw.io**
   - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação.
   - Exportado em `.drawio` e `.png`.

@@ -3,6 +3,8 @@ services:
   rabbitmq:
     build: ./infra/rabbitmq
     image: localhost/lastro-rabbitmq:4.2
+    # Fixed hostname: RabbitMQ stores its data under rabbit@<hostname>, so a random one empties the volume on every recreate.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?defina no .env (copie de .env.example)}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina no .env (copie de .env.example)}
@@ -12,7 +14,8 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # check_running needs the rabbit app booted; ping passes as soon as the Erlang node is up.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 10s
       timeout: 10s
       retries: 10
