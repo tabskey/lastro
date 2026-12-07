@@ -50,7 +50,7 @@
 - [x] **T-105 · Outbox + publicação de `ClienteCadastrado`**
   - MassTransit com o outbox do EF Core: o evento só sai depois do commit.
   - Teste com o harness verificando a publicação.
-- [ ] **T-106 · `GET /api/v1/clientes/{id}`**
+- [x] **T-106 · `GET /api/v1/clientes/{id}`**
   - Responde `200` ou `404`.
   - O CPF sai mascarado na resposta.
 - [ ] **T-107 · Rate limiting no cadastro**
