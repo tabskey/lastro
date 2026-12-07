@@ -104,7 +104,7 @@ tests/
   - Campos obrigatórios.
   - Idade mínima de 18 anos.
   - Renda maior ou igual a 0.
-  - Política mínima de senha.
+  - Política mínima de senha, conforme o NIST SP 800-63B rev. 4 (ver §10).
 - **Persistência:** SQL Server + EF Core (migrations). Índices únicos em CPF e e-mail.
 - **Publica:** `ClienteCadastrado`, via outbox transacional do MassTransit (EF Core).
 
@@ -245,7 +245,9 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
   - **Access token** de vida curta (ex.: 15 min), guardado **só em memória** no frontend.
   - **Refresh token** opaco, enviado num cookie `httpOnly` + `Secure` + `SameSite=Strict`, com `Path=/api/v1/auth`. No banco ele fica **com hash**.
   - **Rotação** a cada uso: um refresh reutilizado revoga toda a família de tokens.
-  - Senha guardada com hash pelo `PasswordHasher<T>`.
+  - Senha guardada com hash pelo `PasswordHasher<T>` (PBKDF2 com salt por senha).
+  - **Política de senha pelo NIST SP 800-63B rev. 4** (§3.1.1.2, versão final de 2025): como a senha é o único fator de autenticação, o mínimo é **15 caracteres** (SHALL; 8 só seria permitido com MFA); máximo de 128, contados em code points (emoji e espaços valem); **sem regras de composição** (maiúscula, número, símbolo), que levam a padrões previsíveis como `Senha@123`. Recusa senha de um único caractere repetido, senha igual ao e-mail (igualdade com o CPF já é impossível pelo mínimo de 15) e senha de uma lista embutida de senhas vazadas com 15+ caracteres (SecLists, MIT), informando o motivo, como o NIST exige. Normaliza a senha em NFC antes de validar e de gerar o hash. **Espaços fazem parte da senha**, inclusive nas pontas: não há trim antes do hash, e o login aplica exatamente a mesma normalização. O trim só é usado para comparar com a lista de bloqueio e com o e-mail. PBKDF2 com 210.000 iterações (recomendação da OWASP). A senha nunca aparece em log nem em resposta, nem nas mensagens de validação.
+  - **Alternativa avaliada:** a API do Have I Been Pwned (Pwned Passwords) confere a senha contra centenas de milhões de senhas vazadas usando *k-anonymity*: só os 5 primeiros caracteres do hash SHA-1 saem do servidor, e a senha nunca. É a cobertura mais completa, mas seria excessiva para este case: põe uma chamada externa em todo cadastro (latência, indisponibilidade e um fallback offline para tratar), e a lista embutida já cumpre o requisito. Fica como próximo passo para produção.
 - **Mesma origem:** o nginx do `lastro-web` serve o front e faz proxy de `/api/*`. Em dev, quem faz esse papel é o proxy do Vite. Assim não precisamos de CORS com credenciais.
 - **Autorização:** proteção contra **IDOR**. O `{clienteId}` da rota precisa bater com a claim `sub`, caso contrário a API responde `404`, sem revelar que o recurso existe.
 - **Rate limiting:** `RateLimiter` nativo, janela deslizante por IP, em cadastro, login e refresh. Quem passar do limite recebe `429` com `Retry-After`.
