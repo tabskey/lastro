@@ -65,7 +65,7 @@
 - [x] **T-201 · Hash de senha e política mínima**
   - `PasswordHasher<T>`; a senha nunca aparece em log nem em resposta.
   - Regra: nunca logar entidades de domínio, só identificadores. Rede de segurança: política de destructuring que projeta `Customer` apenas como `Id` (e CPF mascarado, se fizer falta), sem hash, nome ou e-mail (LGPD); e-mail, quando precisar aparecer, mascarado (`t***@gmail.com`).
-- [ ] **T-202 · Emissão de JWT RS256**
+- [x] **T-202 · Emissão de JWT RS256**
   - Chave privada vinda da configuração.
   - Claims: `sub` (CustomerId) e `name`. Expira em 15 minutos.
 - [ ] **T-203 · `POST /api/v1/auth/login`**
