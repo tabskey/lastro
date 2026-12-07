@@ -66,7 +66,7 @@ Movida para [Próximos passos](#próximos-passos).
 
 ## Fase 3 — Proposta de crédito (`lastro-proposals`)
 
-- [ ] **T-301 · `CreditPolicy` (tabela de faixas)**
+- [x] **T-301 · `CreditPolicy` (tabela de faixas)**
   - Devolve status, `MaxCards` e `LimitPerCard`.
   - Testes nas bordas: 0, 100, 101, 500, 501 e 1000.
   - Score fora do intervalo 0–1000 lança exceção.
