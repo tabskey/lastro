@@ -47,7 +47,7 @@
   - Valida o request.
   - Cadastra e responde `201` com `Location`.
   - Responde `409` para CPF ou e-mail duplicado e `400` com ProblemDetails.
-- [ ] **T-105 · Outbox + publicação de `ClienteCadastrado`**
+- [x] **T-105 · Outbox + publicação de `ClienteCadastrado`**
   - MassTransit com o outbox do EF Core: o evento só sai depois do commit.
   - Teste com o harness verificando a publicação.
 - [ ] **T-106 · `GET /api/v1/clientes/{id}`**
