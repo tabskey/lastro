@@ -242,6 +242,7 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
 
 - **Autenticação**
   - JWT **RS256**: o `lastro-customers` assina com a chave privada, e os outros serviços só têm a pública.
+  - **Chaves fora do git:** o par RSA é lido de arquivos PEM indicados por `Jwt__PrivateKeyPath` (só no `lastro-customers`) e `Jwt__PublicKeyPath` (nos serviços que validam). Nenhuma chave privada, nem de dev, é commitada. O header do token leva o `kid` (thumbprint da chave, RFC 7638), preparando a rotação.
   - **Access token** de vida curta (ex.: 15 min), guardado **só em memória** no frontend.
   - **Refresh token** opaco, enviado num cookie `httpOnly` + `Secure` + `SameSite=Strict`, com `Path=/api/v1/auth`. No banco ele fica **com hash**.
   - **Rotação** a cada uso: um refresh reutilizado revoga toda a família de tokens.
@@ -312,7 +313,8 @@ No frontend: `eslint`, `tsc --noEmit` e `vitest --coverage`.
 ## 15. Ambiente local (repo `lastro`)
 
 - O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB, os 3 serviços e o `lastro-web`.
-- O `.env.example` traz todas as variáveis, incluindo as chaves RSA de dev, `Seed:Enabled` e as opções do modo caos do bureau.
+- O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled` e as opções do modo caos do bureau. Chaves não ficam nele.
+- **Chaves JWT de dev:** `scripts/dev-keys.sh` gera `secrets/jwt-private.pem` e `secrets/jwt-public.pem` (pasta no `.gitignore`). O script é idempotente e nunca sobrescreve chaves existentes. No compose, o `lastro-customers` monta só a chave privada, e `lastro-proposals` e `lastro-cards` montam só a pública, ambas *read-only*.
 - Um perfil `chaos` liga as falhas do bureau, para a demo de resiliência.
 
 ## 16. Decisões em aberto
