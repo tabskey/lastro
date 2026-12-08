@@ -14,7 +14,7 @@ Em breve.
 
 ## O que é
 
-Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe um cartão e pode pedir um segundo. Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
+Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe os cartões da faixa (1 ou 2). Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
 
 Princípio guia: simples, explicável e realista. Este repo é a porta de entrada do projeto: visão geral, documentação e ambiente local.
 
@@ -24,7 +24,7 @@ Princípio guia: simples, explicável e realista. Este repo é a porta de entrad
 |---|---|
 | [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (JWT + refresh), seed de demonstração; publica `ClienteCadastrado` |
 | [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
-| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada`, emite o 1º cartão e permite pedir o 2º |
+| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
 | [lastro-web](https://github.com/tabskey/lastro-web) | Cadastro, login e painel com proposta e cartões (React + Vite + Tailwind, servido por nginx) |
 
 ## Fluxo
@@ -34,22 +34,48 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 1. O usuário se cadastra (`POST /api/v1/clientes`) e o customers publica `ClienteCadastrado`.
 2. O proposals consome o evento, consulta o score e aplica a política de crédito.
 3. O proposals salva a proposta e publica `PropostaGerada`.
-4. Se aprovada, o cards emite o 1º cartão e, conforme a faixa, permite pedir o 2º.
+4. Se aprovada, o cards emite os cartões da faixa (1 ou 2).
 5. O frontend faz login e mostra proposta e cartões; enquanto não existem, trata como "em análise".
 
 ## Como rodar
 
-O T-002 traz o `docker-compose.yml` só com as dependências (RabbitMQ com management e delayed exchange, SQL Server e MongoDB). O T-602 (compose completo) adiciona os 3 serviços e o `lastro-web`, e aí um único comando sobe tudo.
+### Subir tudo
 
-```bash
-cp .env.example .env
-podman compose up -d --build   # ou: docker compose up -d --build
-podman compose ps              # aguarde os 3 containers ficarem "healthy"
+Os repositórios precisam estar clonados lado a lado (o compose usa `../lastro-*` como contexto de build):
+
+```
+lastro-workspace/
+  lastro/              <- este repo (docker-compose.yml)
+  lastro-customers/
+  lastro-proposals/
+  lastro-cards/
 ```
 
 Antes de subir os serviços, gere as chaves JWT de desenvolvimento com `scripts/dev-keys.sh` (idempotente; as chaves ficam em `secrets/`, fora do git).
 
-Painel do RabbitMQ: http://localhost:15672 (usuário e senha do `.env`). Para derrubar tudo e apagar os dados: `podman compose down -v`.
+```bash
+cd lastro
+cp .env.example .env
+docker compose up -d --build   # ou: podman compose up -d --build
+docker compose ps
+```
+
+| Serviço | URL | Saúde |
+|---|---|---|
+| customers | http://localhost:5171 | `/health` |
+| proposals | http://localhost:5172 | `/health` |
+| cards | http://localhost:5175 | `/health` |
+| RabbitMQ (painel) | http://localhost:15672 | usuário e senha do `.env` |
+
+As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`). O `lastro-web` ainda não faz parte do compose.
+
+As imagens dos migrators são geradas para linux-x64 (o bundle do EF é self-contained com `-r linux-x64`), então a stack é só x64 por enquanto.
+
+**Migrations.** `customers-migrator` e `proposals-migrator` são jobs de execução única: aplicam um bundle de migrations do EF Core assim que o SQL Server fica saudável e terminam. Cada API só sobe depois do seu migrator concluir. O bundle aplica apenas migrations pendentes, então subir o compose de novo não recria nem apaga nada. Os dois migrators aparecem como `Exited (0)` em `docker compose ps -a`, o que é esperado.
+
+Em produção o bundle rodaria como um job separado (etapa de CI/CD ou Job do Kubernetes) antes do deploy, não dentro da stack.
+
+Os serviços recebem toda a configuração por variáveis de ambiente do compose (nenhum segredo vai para a imagem). Para derrubar tudo e apagar os dados: `docker compose down -v`.
 
 ## Documentação
 
@@ -86,10 +112,12 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 ## Usuários de demonstração
 
-Criados pelo seed do `lastro-customers` (`Seed:Enabled=true`), pelo mesmo caminho do cadastro. As senhas entram aqui com o seed (T-601).
+Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real.
 
-| Usuário | Resultado esperado |
-|---|---|
-| `negado@lastro.dev` | Proposta negada |
-| `basico@lastro.dev` | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | 1 cartão de R$ 5.000, pode pedir o 2º |
+| E-mail | Senha | Score no bureau | Resultado esperado |
+|---|---|---|---|
+| `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
+| `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 2 cartões de R$ 5.000, emitidos de uma vez |
+
+Os logins só funcionam se nenhum outro registro usar esses CPFs ou e-mails. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).

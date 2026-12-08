@@ -1,6 +1,6 @@
 # Lastro — Roadmap
 
-> v0.3. Detalhes técnicos estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
+> v0.4. Detalhes técnicos estão em [ARCHITECTURE.md](./ARCHITECTURE.md).
 > Cada ticket é pequeno, cabe em uma tarefa e vira um commit semântico.
 > Formato: `ID · repo · título`, com os critérios de aceite logo abaixo.
 > **Critério padrão:** todo ticket que toca infraestrutura (banco, fila, Mongo) só fecha **validado contra o serviço real do compose**. Isso pega erro de connection string, tipo de coluna ou collation, que só aparece no serviço de verdade.
@@ -22,13 +22,13 @@
 - [x] **T-003 · lastro · Template de PR e convenção de commits**
   - `.github/pull_request_template.md` (contexto, mudança, como testar, impacto no roadmap).
   - Seção sobre commits semânticos no README.
-- [~] **T-004 · todos os serviços · Esqueleto .NET 10**
+- [x] **T-004 · todos os serviços · Esqueleto .NET 10**
   - Solution com `Api` (Minimal API) e `UnitTests` (xUnit).
   - Serilog, `/health` e `.editorconfig`.
   - `TreatWarningsAsErrors` ligado.
   - README inicial (o que o serviço faz e como rodar).
   - `.gitignore` com os arquivos de IA.
-- [~] **T-005 · todos os serviços · Pipeline de CI**
+- [x] **T-005 · todos os serviços · Pipeline de CI**
   - Format check, build e test com coverlet.
   - O pipeline falha com cobertura abaixo de 80% (Domain + Features).
 
@@ -62,6 +62,89 @@
 
 ## Fase 2 — Autenticação (`lastro-customers`)
 
+Movida para [Próximos passos](#próximos-passos).
+
+## Fase 3 — Proposta de crédito (`lastro-proposals`)
+
+- [x] **T-301 · `CreditPolicy` (tabela de faixas)**
+  - Devolve status, `MaxCards` e `LimitPerCard`.
+  - Testes nas bordas: 0, 100, 101, 500, 501 e 1000.
+  - Score fora do intervalo 0–1000 lança exceção.
+- [x] **T-302 · `IScoreProvider` + fórmula renda/idade**
+  - Fórmula do ARCHITECTURE §8.1.
+  - Testes com exemplos e com as bordas de idade e renda.
+- [x] **T-303 · `FakeBureauScoreProvider`**
+  - Responde os CPFs de demonstração com score fixo.
+  - Qualquer outro CPF cai na fórmula.
+  - Registrado no DI por configuração.
+- [x] **T-305 · Entidade `Proposal` e persistência**
+  - EF Core + migration.
+  - Índice único em `CustomerId`.
+- [x] **T-306 · Consumer de `ClienteCadastrado`**
+  - Consulta o bureau, aplica a política, salva e publica `PropostaGerada` via outbox.
+  - Idempotente: um evento repetido não gera nova proposta.
+- [x] **T-307 · Resiliência do consumer**
+  - Retry com intervalos, delayed redelivery, Kill Switch e fila `_error`.
+  - Teste com o harness simulando falha do bureau.
+- [x] **T-308 · `GET /api/v1/propostas/{clienteId}`**
+  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
+  - Responde `404` enquanto a proposta não existe.
+
+## Fase 4 — Emissão de cartões (`lastro-cards`)
+
+- [ ] **T-401 · Gerador de número de cartão**
+  - Luhn válido, com BIN de teste.
+  - Expõe apenas os últimos 4 dígitos.
+  - Testes do Luhn.
+- [ ] **T-402 · Regra de direito e emissão**
+  - A partir de `PropostaGerada`, monta o direito do cliente (`MaxCards`, `LimitPerCard`) e emite todos os cartões da faixa de uma vez: score 101–500 → 1 cartão; 501–1000 → 2 cartões.
+  - Testes por faixa.
+- [ ] **T-403 · Persistência no MongoDB**
+  - Um documento por cliente.
+  - Índice único em `proposalId`.
+- [ ] **T-404 · Consumer de `PropostaGerada`**
+  - Na aprovação, grava o direito e emite os cartões da faixa direto no consumer (2 cartões para score 501–1000).
+  - Idempotente: um evento repetido não gera cartões novos.
+- [ ] **T-405 · Resiliência do consumer**
+  - Retry, redelivery, Kill Switch e fila `_error`.
+- [ ] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
+  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
+  - Devolve os cartões mascarados e o limite por cartão.
+
+## Fase 5 — Frontend (`lastro-web`)
+
+Movida para [Próximos passos](#próximos-passos).
+
+## Fase 6 — Integração, seed e entrega
+
+- [ ] **T-601 · lastro-customers · Seed de demonstração**
+  - Três usuários (negado, básico, premium), criados pelo handler de cadastro, para que os eventos fluam.
+  - Idempotente e ligado só quando `Seed:Enabled=true`.
+  - Os CPFs batem com o bureau fake.
+- [ ] **T-602 · lastro · Compose completo**
+  - Sobe as dependências e os 3 serviços.
+  - Um comando sobe tudo.
+- [ ] **T-603 · lastro · Fluxograma draw.io**
+  - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação (como próximo passo).
+  - Exportado em `.drawio` e `.png`.
+- [ ] **T-604 · todos os repos · README final**
+  - Como rodar, variáveis de ambiente e decisões técnicas.
+  - O que acontece em cada falha (serviços).
+  - Usuários de demonstração (`lastro`).
+- [ ] **T-605 · Roteiro de demonstração**
+  - Fluxo feliz com os 3 usuários de seed (negado, 1 cartão, 2 cartões).
+  - Falha: parar o Mongo, mostrar o retry nos logs e a mensagem indo para a `_error`.
+  - Reprocessamento da mensagem pela UI do RabbitMQ.
+
+## Próximos passos
+
+Fora do escopo da entrega do case. Ficam registrados aqui, na ordem sugerida.
+
+### Autenticação (antiga fase 2, `lastro-customers`)
+
+T-201 e T-202 estão prontos na branch `feat/phase-2-auth`, sem merge.
+Ao subir no compose, as chaves JWT precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): as chaves de dev são `0600` e pertencem ao usuário do host.
+
 - [x] **T-201 · Hash de senha e política mínima**
   - `PasswordHasher<T>`; a senha nunca aparece em log nem em resposta.
   - Regra: nunca logar entidades de domínio, só identificadores. Rede de segurança: política de destructuring que projeta `Customer` apenas como `Id` (e CPF mascarado, se fizer falta), sem hash, nome ou e-mail (LGPD); e-mail, quando precisar aparecer, mascarado (`t***@gmail.com`).
@@ -84,62 +167,25 @@
   - Documentado para reaproveitar em proposals e cards.
 - [ ] **T-207 · Proteger `GET /clientes/{id}`**
   - Exige JWT e aplica a política de dono.
+- [ ] **Owner check nos GETs de proposals e cards**
+  - `GET /propostas/{clienteId}` e `GET /cartoes/{clienteId}` passam a exigir JWT e a política de dono (T-206).
+- [ ] **Política de senha NIST SP 800-63B rev. 4**
+  - Mínimo de 15 caracteres (já vem com o T-201 da branch) e consulta ao Have I Been Pwned (k-anonymity).
 
-## Fase 3 — Proposta de crédito (`lastro-proposals`)
+### Resiliência e cartões
 
-- [ ] **T-301 · `CreditPolicy` (tabela de faixas)**
-  - Devolve status, `MaxCards` e `LimitPerCard`.
-  - Testes nas bordas: 0, 100, 101, 500, 501 e 1000.
-  - Score fora do intervalo 0–1000 lança exceção.
-- [ ] **T-302 · `IScoreProvider` + fórmula renda/idade**
-  - Fórmula do ARCHITECTURE §8.1.
-  - Testes com exemplos e com as bordas de idade e renda.
-- [ ] **T-303 · `FakeBureauScoreProvider`**
-  - Responde os CPFs de demonstração com score fixo.
-  - Qualquer outro CPF cai na fórmula.
-  - Registrado no DI por configuração.
 - [ ] **T-304 · Modo caos do bureau**
   - `Bureau:FailureRate` e `Bureau:LatencyMs`, desligados por padrão.
   - Testes com aleatoriedade injetável (sem flaky).
-- [ ] **T-305 · Entidade `Proposal` e persistência**
-  - EF Core + migration.
-  - Índice único em `CustomerId`.
-- [ ] **T-306 · Consumer de `ClienteCadastrado`**
-  - Consulta o bureau, aplica a política, salva e publica `PropostaGerada` via outbox.
-  - Idempotente: um evento repetido não gera nova proposta.
-- [ ] **T-307 · Resiliência do consumer**
-  - Retry com intervalos, delayed redelivery, Kill Switch e fila `_error`.
-  - Teste com o harness simulando falha do bureau.
-- [ ] **T-308 · `GET /api/v1/propostas/{clienteId}`**
-  - Exige JWT e checagem de dono.
-  - Responde `404` enquanto a proposta não existe.
-
-## Fase 4 — Emissão de cartões (`lastro-cards`)
-
-- [ ] **T-401 · Gerador de número de cartão**
-  - Luhn válido, com BIN de teste.
-  - Expõe apenas os últimos 4 dígitos.
-  - Testes do Luhn.
-- [ ] **T-402 · Regra de direito e emissão**
-  - A partir de `PropostaGerada`, monta o direito do cliente (`MaxCards`, `LimitPerCard`) e o 1º cartão.
-  - Testes por faixa.
-- [ ] **T-403 · Persistência no MongoDB**
-  - Um documento por cliente.
-  - Índice único em `proposalId`.
-- [ ] **T-404 · Consumer de `PropostaGerada`**
-  - Na aprovação, grava o direito e emite o 1º cartão.
-  - Idempotente: um evento repetido não gera cartões novos.
-- [ ] **T-405 · Resiliência do consumer**
-  - Retry, redelivery, Kill Switch e fila `_error`.
-- [ ] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
-  - Exige JWT e checagem de dono.
-  - Devolve os cartões mascarados, quantos ainda podem ser pedidos e o limite por cartão.
 - [ ] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
   - Responde `201` quando emite, `409` quando o cliente já atingiu o máximo e `404` quando não há proposta aprovada.
   - Update atômico: só adiciona o cartão se `cards.length < maxCards`.
   - Teste de concorrência: dois pedidos simultâneos não passam do máximo.
+  - Requer voltar T-402/T-404 a emitir só o 1º cartão e o GET (T-406) a devolver quantos ainda podem ser pedidos (usado pelo T-508).
+- [ ] **Compose: perfil `chaos`**
+  - Liga o modo caos do bureau (T-304) para a demo de resiliência.
 
-## Fase 5 — Frontend (`lastro-web`)
+### Frontend (antiga fase 5, `lastro-web`)
 
 - [ ] **T-501 · Setup**
   - Vite + React + TS + Tailwind.
@@ -168,30 +214,10 @@
   - Mostra estado de carregamento e trata o `409`.
 - [ ] **T-509 · Imagem nginx**
   - Serve o build e faz proxy de `/api/*` para os serviços.
-
-## Fase 6 — Integração, seed e entrega
-
-- [ ] **T-601 · lastro-customers · Seed de demonstração**
-  - Três usuários (negado, básico, premium), criados pelo handler de cadastro, para que os eventos fluam.
-  - Idempotente e ligado só quando `Seed:Enabled=true`.
-  - Os CPFs batem com o bureau fake.
-- [ ] **T-602 · lastro · Compose completo**
-  - Sobe as dependências, os 3 serviços e o frontend.
-  - Um comando sobe tudo.
-  - Perfil `chaos` para a demo de resiliência.
+- [ ] **Compose: frontend + nginx**
+  - O compose completo (T-602) passa a subir o frontend.
   - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
-- [ ] **T-603 · lastro · Fluxograma draw.io**
-  - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação.
-  - Exportado em `.drawio` e `.png`.
-- [ ] **T-604 · todos os repos · README final**
-  - Como rodar, variáveis de ambiente e decisões técnicas.
-  - O que acontece em cada falha (serviços).
-  - Usuários de demonstração (`lastro`).
-- [ ] **T-605 · Roteiro de demonstração**
-  - Fluxo feliz com os 3 usuários de seed.
-  - Pedido do 2º cartão.
-  - Modo caos: retry visível nos logs e mensagem indo para a `_error`.
-  - Reprocessamento da mensagem pela UI do RabbitMQ.
+- [ ] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).
 
 ---
 

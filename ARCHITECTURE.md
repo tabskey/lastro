@@ -1,10 +1,10 @@
 # Lastro — Arquitetura
 
-> v0.3 · Fluxo de concessão de crédito.
+> v0.4 · Fluxo de concessão de crédito.
 
 ## 1. Contexto
 
-Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe um cartão e pode pedir um segundo. Os serviços se comunicam por mensageria assíncrona.
+Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe os cartões da faixa (1 ou 2). Os serviços se comunicam por mensageria assíncrona.
 
 Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um motivo que caiba em uma frase.
 
@@ -14,7 +14,7 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 |---|---|---|
 | `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh), seed de demonstração, publica `ClienteCadastrado` |
 | `lastro-proposals` | API .NET 10 | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta, publica `PropostaGerada` |
-| `lastro-cards` | API .NET 10 | Consome `PropostaGerada`, emite o 1º cartão e permite pedir o 2º |
+| `lastro-cards` | API .NET 10 | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
 | `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` |
 | `lastro` | Repo guarda-chuva (porta de entrada) | README com visão geral e prints das telas, `ARCHITECTURE.md`, `ROADMAP.md`, fluxograma draw.io, docker-compose |
 
@@ -26,8 +26,8 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 flowchart LR
     U[Usuário] --> W[lastro-web<br/>nginx]
     W -->|/api/v1/clientes, /auth| C[lastro-customers]
-    W -->|/api/v1/propostas + JWT| P[lastro-proposals]
-    W -->|/api/v1/cartoes + JWT| K[lastro-cards]
+    W -->|/api/v1/propostas| P[lastro-proposals]
+    W -->|/api/v1/cartoes| K[lastro-cards]
 
     C --- CDB[(SQL Server<br/>customers)]
     P --- PDB[(SQL Server<br/>proposals)]
@@ -50,9 +50,8 @@ flowchart LR
 4. O `lastro-proposals` consome o evento, pede o score ao bureau, aplica a política de crédito, salva a proposta e grava `PropostaGerada` no outbox.
 5. Se a proposta foi aprovada, o `lastro-cards` consome `PropostaGerada` e:
    - guarda o **direito** do cliente (quantos cartões pode ter e com qual limite);
-   - emite **1 cartão** automaticamente (de forma idempotente).
-6. Se a faixa permitir, o cliente pode pedir o 2º cartão com `POST /api/v1/cartoes/{clienteId}`. Ter 2 cartões é opcional.
-7. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling.
+   - emite **todos os cartões da faixa** automaticamente (1 ou 2, de forma idempotente).
+6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling.
 
 O sistema tem **consistência eventual**: logo após o cadastro, a proposta e os cartões podem ainda não existir. O GET responde `404` até lá, e o frontend trata isso como "em análise".
 
@@ -93,7 +92,7 @@ tests/
 
 - **Endpoints**
   - `POST /api/v1/clientes`: público, com rate limit.
-  - `GET /api/v1/clientes/{id}`: exige JWT, e o `id` precisa bater com a claim `sub`.
+  - `GET /api/v1/clientes/{id}`: aberto nesta entrega (JWT + dono: ver §18).
   - `POST /api/v1/auth/login`: público, com rate limit.
   - `POST /api/v1/auth/refresh`: público, com rate limit.
   - `POST /api/v1/auth/logout`: revoga o refresh token e limpa o cookie.
@@ -111,7 +110,7 @@ tests/
 ### 6.2 lastro-proposals
 
 - **Consome:** `ClienteCadastrado`.
-- **Endpoint:** `GET /api/v1/propostas/{clienteId}`, que exige JWT e checagem de dono.
+- **Endpoint:** `GET /api/v1/propostas/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18).
 - **Score:** vem de um `IScoreProvider` (ver seção 8).
 - **Persistência:** SQL Server + EF Core. Índice único em `CustomerId`, garantindo uma proposta por cliente.
 - **Publica:** `PropostaGerada`, via outbox.
@@ -120,17 +119,12 @@ tests/
 ### 6.3 lastro-cards
 
 - **Consome:** `PropostaGerada`.
-- **Endpoints**
-  - `GET /api/v1/cartoes/{clienteId}`: exige JWT e checagem de dono. Devolve os cartões, quantos o cliente ainda pode pedir e o limite por cartão.
-  - `POST /api/v1/cartoes/{clienteId}`: exige JWT e checagem de dono. Pede um cartão adicional e responde:
-    - `201` quando emite o cartão;
-    - `409` quando o cliente já atingiu o máximo;
-    - `404` quando não há proposta aprovada.
-- **Persistência:** MongoDB. Um documento por cliente:
+- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18). Devolve `customerId`, `maxCards`, `limitPerCard` e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
+- **Persistência:** MongoDB. Um documento por cliente, com o `customerId` como `_id`:
 
   ```json
   {
-    "customerId": "…",
+    "_id": "…",
     "proposalId": "…",
     "maxCards": 2,
     "limitPerCard": 5000,
@@ -138,8 +132,7 @@ tests/
   }
   ```
 
-- **Idempotência do consumer:** índice único em `proposalId`. Um evento repetido não gera cartões novos.
-- **Concorrência no pedido do 2º cartão:** um update atômico só adiciona o cartão se `cards.length < maxCards` (filtro com `$expr` + `$push`). Dois cliques simultâneos não geram 3 cartões.
+- **Idempotência do consumer:** o `_id` (= `customerId`) garante um documento por cliente, e o índice único `ux_proposalId` impede cartões repetidos. Um evento repetido não gera cartões novos.
 - **Dados do cartão:**
   - Número gerado com Luhn válido e BIN de teste. Só os últimos 4 dígitos são guardados e expostos.
   - CVV não é gerado nem armazenado.
@@ -194,8 +187,8 @@ A implementação usada aqui é o **`FakeBureauScoreProvider`**, um fake in-proc
    | Perfil | Score | Resultado |
    |---|---|---|
    | Negado | 80 | 0 cartões |
-   | Básico | 350 | até 1 cartão de R$ 1.000 |
-   | Premium | 820 | até 2 cartões de R$ 5.000 |
+   | Básico | 350 | 1 cartão de R$ 1.000 |
+   | Premium | 820 | 2 cartões de R$ 5.000 |
 
 2. **Qualquer outro CPF** cai na fórmula determinística de renda + idade:
 
@@ -205,12 +198,6 @@ A implementação usada aqui é o **`FakeBureauScoreProvider`**, um fake in-proc
    score       = min(incomeScore + ageScore, 1000)
    ```
 
-3. **Modo caos** (desligado por padrão, configurável):
-   - `Bureau:FailureRate` (ex.: `0.3`) lança uma exceção transitória;
-   - `Bureau:LatencyMs` (ex.: `0–2000`) adiciona uma latência aleatória.
-
-   Serve para **demonstrar a resiliência funcionando**: retry, redelivery e, se as tentativas se esgotarem, a mensagem indo para a fila `_error`.
-
 Trocar o fake por um bureau real é só uma linha de DI.
 
 ### 8.2 Política (tabela, `CreditPolicy`)
@@ -219,7 +206,7 @@ Trocar o fake por um bureau real é só uma linha de DI.
 |---|---|---|---|
 | 0–100 | Negado | — | 0 |
 | 101–500 | Aprovado | R$ 1.000 | 1 (emitido na aprovação) |
-| 501–1000 | Aprovado | R$ 5.000 | até 2 (1 na aprovação, o 2º sob demanda) |
+| 501–1000 | Aprovado | R$ 5.000 | 2 (emitidos na aprovação) |
 
 A política é uma tabela de faixas, não uma cadeia de `if`. Os testes `[Theory]` cobrem todas as bordas: 0, 100, 101, 500, 501 e 1000.
 
@@ -250,7 +237,6 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
   - **Política de senha pelo NIST SP 800-63B rev. 4** (§3.1.1.2, versão final de 2025): como a senha é o único fator de autenticação, o mínimo é **15 caracteres** (SHALL; 8 só seria permitido com MFA); máximo de 128, contados em code points (emoji e espaços valem); **sem regras de composição** (maiúscula, número, símbolo), que levam a padrões previsíveis como `Senha@123`. Recusa senha de um único caractere repetido, senha igual ao e-mail (igualdade com o CPF já é impossível pelo mínimo de 15) e senha de uma lista embutida de senhas vazadas com 15+ caracteres (SecLists, MIT), informando o motivo, como o NIST exige. Normaliza a senha em NFC antes de validar e de gerar o hash. **Espaços fazem parte da senha**, inclusive nas pontas: não há trim antes do hash, e o login aplica exatamente a mesma normalização. O trim só é usado para comparar com a lista de bloqueio e com o e-mail. PBKDF2 com 210.000 iterações (recomendação da OWASP). A senha nunca aparece em log nem em resposta, nem nas mensagens de validação.
   - **Alternativa avaliada:** a API do Have I Been Pwned (Pwned Passwords) confere a senha contra centenas de milhões de senhas vazadas usando *k-anonymity*: só os 5 primeiros caracteres do hash SHA-1 saem do servidor, e a senha nunca. É a cobertura mais completa, mas seria excessiva para este case: põe uma chamada externa em todo cadastro (latência, indisponibilidade e um fallback offline para tratar), e a lista embutida já cumpre o requisito. Fica como próximo passo para produção.
 - **Mesma origem:** o nginx do `lastro-web` serve o front e faz proxy de `/api/*`. Em dev, quem faz esse papel é o proxy do Vite. Assim não precisamos de CORS com credenciais.
-- **Autorização:** proteção contra **IDOR**. O `{clienteId}` da rota precisa bater com a claim `sub`, caso contrário a API responde `404`, sem revelar que o recurso existe.
 - **Rate limiting:** `RateLimiter` nativo, janela deslizante por IP, em cadastro, login e refresh. Quem passar do limite recebe `429` com `Retry-After`.
 - **LGPD:** CPF mascarado nos logs e nas respostas (`***.***.***-12`), cartão só com os 4 últimos dígitos.
 - **Em produção:** usaríamos um IdP dedicado (Keycloak, Entra ID). Aqui a autenticação fica no `lastro-customers` pelo escopo do case, e o README registra essa decisão.
@@ -266,7 +252,7 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
   |---|---|---|
   | `negado@lastro.dev` | score 80 | Proposta negada |
   | `basico@lastro.dev` | score 350 | 1 cartão de R$ 1.000 |
-  | `premium@lastro.dev` | score 820 | 1 cartão de R$ 5.000, pode pedir o 2º |
+  | `premium@lastro.dev` | score 820 | 2 cartões de R$ 5.000 |
 
 ## 12. Observabilidade (mínimo)
 
@@ -306,16 +292,14 @@ No frontend: `eslint`, `tsc --noEmit` e `vitest --coverage`.
   3. **Painel:**
      - status da proposta (em análise / negada / aprovada);
      - cartões em formato visual (nome, `•••• 1234`, validade, limite);
-     - botão **"Pedir outro cartão"** quando o cliente ainda tem direito a mais um.
 - **Polling** enquanto a proposta ou os cartões responderem `404`, com backoff e um limite de tentativas.
 - **Auth:** o access token fica em memória. Ao recarregar a página, o app chama `/auth/refresh`, e o cookie é enviado automaticamente. Em `401`, tenta o refresh uma vez; se falhar, volta pro login.
 
 ## 15. Ambiente local (repo `lastro`)
 
-- O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB, os 3 serviços e o `lastro-web`.
-- O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled` e as opções do modo caos do bureau. Chaves não ficam nele.
+- O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB e os 3 serviços. O `lastro-web` entra com o frontend (ROADMAP, Próximos passos).
+- O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled`. Chaves não ficam nele.
 - **Chaves JWT de dev:** `scripts/dev-keys.sh` gera `secrets/jwt-private.pem` e `secrets/jwt-public.pem` (pasta no `.gitignore`). O script é idempotente e nunca sobrescreve chaves existentes. No compose, o `lastro-customers` monta só a chave privada, e `lastro-proposals` e `lastro-cards` montam só a pública, ambas *read-only*.
-- Um perfil `chaos` liga as falhas do bureau, para a demo de resiliência.
 
 ## 16. Decisões em aberto
 
@@ -328,3 +312,35 @@ Nenhuma no momento.
 - OpenTelemetry, dashboards e alertas.
 - Deploy em nuvem (Kubernetes, Azure).
 - Reprocessamento de DLQ por interface (hoje é manual, pelo painel do RabbitMQ).
+
+## 18. Evolução planejada
+
+Desenho já decidido, fora da entrega do case (ROADMAP v0.4, "Próximos passos"). A autenticação (T-201 e T-202 prontos) está na branch `feat/phase-2-auth`, sem merge.
+
+### 18.1 JWT e checagem de dono nos GETs
+
+- `GET /api/v1/clientes/{id}`, `GET /api/v1/propostas/{clienteId}` e `GET /api/v1/cartoes/{clienteId}` passam a exigir JWT (validado com a chave pública, §10).
+- **Autorização:** proteção contra **IDOR**. O `{id}`/`{clienteId}` da rota precisa bater com a claim `sub`, caso contrário a API responde `404`, sem revelar que o recurso existe.
+- O `.env.example` passa a trazer as chaves RSA de dev.
+- No compose, as chaves JWT precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET).
+
+### 18.2 2º cartão sob demanda
+
+- Na faixa 501–1000, a aprovação emite só o 1º cartão e o 2º fica sob demanda (ter 2 cartões é opcional).
+- O `GET /api/v1/cartoes/{clienteId}` volta a devolver quantos cartões o cliente ainda pode pedir.
+- `POST /api/v1/cartoes/{clienteId}`: exige JWT e checagem de dono. Pede um cartão adicional e responde:
+  - `201` quando emite o cartão;
+  - `409` quando o cliente já atingiu o máximo;
+  - `404` quando não há proposta aprovada.
+- **Concorrência no pedido do 2º cartão:** um update atômico só adiciona o cartão se `cards.length < maxCards` (filtro com `$expr` + `$push`). Dois cliques simultâneos não geram 3 cartões.
+- Frontend: botão **"Pedir outro cartão"** quando o cliente ainda tem direito a mais um.
+
+### 18.3 Modo caos do bureau e perfil `chaos`
+
+- **Modo caos** do `FakeBureauScoreProvider` (desligado por padrão, configurável):
+  - `Bureau:FailureRate` (ex.: `0.3`) lança uma exceção transitória;
+  - `Bureau:LatencyMs` (ex.: `0–2000`) adiciona uma latência aleatória.
+
+  Serve para **demonstrar a resiliência funcionando**: retry, redelivery e, se as tentativas se esgotarem, a mensagem indo para a fila `_error`.
+- O `.env.example` passa a trazer as opções do modo caos, e um perfil `chaos` no compose liga as falhas do bureau para a demo de resiliência.
+- Nesta entrega, a demo de falha para o Mongo e mostra o retry e a fila `_error`.
