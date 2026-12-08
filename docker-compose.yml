@@ -103,6 +103,8 @@ services:
       Jwt__PrivateKeyPath: /run/secrets/jwt/jwt-private.pem
       # Local stack: testers don't depend on the internet or get simple passwords rejected; production enables it.
       PasswordBreachCheck__Enabled: "false"
+      # Trust X-Forwarded-For only from nginx: host traffic to the published API port arrives via the subnet gateway and must not be trusted.
+      ForwardedHeaders__KnownNetworks__0: ${WEB_IP:-172.28.0.254}/32
       <<: *rabbit-env
     ports:
       - "${CUSTOMERS_PORT:-5171}:8080"
@@ -169,6 +171,30 @@ services:
         condition: service_healthy
       mongodb:
         condition: service_healthy
+
+  web:
+    build: ../lastro-web
+    image: localhost/lastro-web
+    ports:
+      - "${WEB_PORT:-5180}:8080"
+    networks:
+      default:
+        ipv4_address: ${WEB_IP:-172.28.0.254}
+    # The nginx upstream names must resolve when it starts, so the APIs' containers must exist first.
+    depends_on:
+      customers:
+        condition: service_started
+      proposals:
+        condition: service_started
+      cards:
+        condition: service_started
+
+# Fixed subnet so nginx gets a known IP (WEB_IP), the only proxy customers trusts for X-Forwarded-For. It must not overlap the host's networks; if you change COMPOSE_SUBNET, change WEB_IP to an address inside it. WEB_IP sits at the top of the range so the allocator (which hands out addresses from the bottom) never gives it to another service first.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${COMPOSE_SUBNET:-172.28.0.0/24}
 
 volumes:
   rabbitmq-data:
