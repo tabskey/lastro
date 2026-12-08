@@ -1,0 +1,61 @@
+{
+  "info": {
+    "name": "Lastro",
+    "description": "Fluxo de demonstração: rode \"Login\" primeiro. Ele guarda o token e o id do cliente (claim `sub` do token) nas variáveis da collection; as outras requisições usam essas variáveis. O token vale 15 minutos: depois disso, rode \"Login\" de novo. Para trocar de perfil, mude `email` e `password` nas variáveis (perfis no README do repo lastro).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "customersUrl", "value": "http://localhost:5171" },
+    { "key": "proposalsUrl", "value": "http://localhost:5172" },
+    { "key": "cardsUrl", "value": "http://localhost:5175" },
+    { "key": "email", "value": "basico@lastro.dev" },
+    { "key": "password", "value": "demo-password-basico-123" },
+    { "key": "token", "value": "" },
+    { "key": "clienteId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('login 200', () => pm.response.to.have.status(200));",
+              "const token = pm.response.json().accessToken;",
+              "pm.collectionVariables.set('token', token);",
+              "// o id do cliente é o claim sub do JWT (payload em base64url)",
+              "const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+              "const sub = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '='))).sub;",
+              "pm.collectionVariables.set('clienteId', sub);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" },
+        "url": "{{customersUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "Cliente",
+      "request": { "method": "GET", "url": "{{customersUrl}}/api/v1/clientes/{{clienteId}}" }
+    },
+    {
+      "name": "Proposta",
+      "request": { "method": "GET", "url": "{{proposalsUrl}}/api/v1/propostas/{{clienteId}}" }
+    },
+    {
+      "name": "Cartões",
+      "request": { "method": "GET", "url": "{{cardsUrl}}/api/v1/cartoes/{{clienteId}}" }
+    }
+  ]
+}
