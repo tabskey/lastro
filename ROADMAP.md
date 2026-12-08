@@ -92,22 +92,22 @@ Movida para [Próximos passos](#próximos-passos).
 
 ## Fase 4 — Emissão de cartões (`lastro-cards`)
 
-- [ ] **T-401 · Gerador de número de cartão**
+- [x] **T-401 · Gerador de número de cartão**
   - Luhn válido, com BIN de teste.
   - Expõe apenas os últimos 4 dígitos.
   - Testes do Luhn.
-- [ ] **T-402 · Regra de direito e emissão**
+- [x] **T-402 · Regra de direito e emissão**
   - A partir de `PropostaGerada`, monta o direito do cliente (`MaxCards`, `LimitPerCard`) e emite todos os cartões da faixa de uma vez: score 101–500 → 1 cartão; 501–1000 → 2 cartões.
   - Testes por faixa.
-- [ ] **T-403 · Persistência no MongoDB**
+- [x] **T-403 · Persistência no MongoDB**
   - Um documento por cliente.
   - Índice único em `proposalId`.
-- [ ] **T-404 · Consumer de `PropostaGerada`**
+- [x] **T-404 · Consumer de `PropostaGerada`**
   - Na aprovação, grava o direito e emite os cartões da faixa direto no consumer (2 cartões para score 501–1000).
   - Idempotente: um evento repetido não gera cartões novos.
-- [ ] **T-405 · Resiliência do consumer**
+- [x] **T-405 · Resiliência do consumer**
   - Retry, redelivery, Kill Switch e fila `_error`.
-- [ ] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
+- [x] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
   - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
   - Devolve os cartões mascarados e o limite por cartão.
 
@@ -117,14 +117,14 @@ Movida para [Próximos passos](#próximos-passos).
 
 ## Fase 6 — Integração, seed e entrega
 
-- [ ] **T-601 · lastro-customers · Seed de demonstração**
+- [x] **T-601 · lastro-customers · Seed de demonstração**
   - Três usuários (negado, básico, premium), criados pelo handler de cadastro, para que os eventos fluam.
   - Idempotente e ligado só quando `Seed:Enabled=true`.
   - Os CPFs batem com o bureau fake.
-- [ ] **T-602 · lastro · Compose completo**
+- [x] **T-602 · lastro · Compose completo**
   - Sobe as dependências e os 3 serviços.
   - Um comando sobe tudo.
-- [ ] **T-603 · lastro · Fluxograma draw.io**
+- [x] **T-603 · lastro · Fluxograma draw.io**
   - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação (como próximo passo).
   - Exportado em `.drawio` e `.png`.
 - [ ] **T-604 · todos os repos · README final**
