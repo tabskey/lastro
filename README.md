@@ -28,9 +28,10 @@ Entregue na `main` de cada repo:
 - Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error`, com reprocessamento pela UI do RabbitMQ.
 - Autenticação: login com JWT RS256, refresh com rotação e logout, política de senha pelo NIST SP 800-63B rev. 4 (com checagem no Have I Been Pwned).
 - Consulta de cliente, proposta e cartões por `GET`, com JWT e checagem de dono, e com CPF e número do cartão mascarados.
-- Um compose que sobe as dependências, os migrators e os 3 serviços, com seed dos 3 perfis de demonstração.
+- Frontend `lastro-web` (cadastro, login e painel com proposta e cartões), servido por nginx.
+- Um compose que sobe as dependências, os migrators, os 3 serviços e o frontend, com seed dos 3 perfis de demonstração.
 
-Fora desta entrega: o frontend e os demais itens de [Próximos passos](#próximos-passos).
+Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
 
 ## Repositórios
 
@@ -39,7 +40,7 @@ Fora desta entrega: o frontend e os demais itens de [Próximos passos](#próximo
 | [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (login, refresh e logout com JWT) e seed de demonstração; publica `ClienteCadastrado` |
 | [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
 | [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
-| [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx). Em desenvolvimento, fora desta entrega |
+| [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx) |
 
 ## Fluxo
 
@@ -54,7 +55,7 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 
 ## Fluxograma
 
-[docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs, autenticação JWT e, tracejado, o frontend (próximo passo).
+[docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs, autenticação JWT e o frontend.
 
 ## Como rodar
 
@@ -68,6 +69,7 @@ lastro-workspace/
   lastro-customers/
   lastro-proposals/
   lastro-cards/
+  lastro-web/
 ```
 
 Antes de subir os serviços, gere as chaves JWT de desenvolvimento com `scripts/dev-keys.sh` (idempotente; as chaves ficam em `secrets/`, fora do git). O serviço `keys-init` do compose copia as chaves para volumes com o dono certo (as imagens .NET rodam como UID 1654 e as chaves do host são `0600`); os arquivos do host nunca são alterados.
@@ -85,15 +87,18 @@ docker compose ps
 | customers | http://localhost:5171 | `/health` |
 | proposals | http://localhost:5172 | `/health` |
 | cards | http://localhost:5175 | `/health` |
+| web (frontend) | http://localhost:5180 | abre a tela de login |
 | RabbitMQ (painel) | http://localhost:15672 | usuário e senha do `.env` |
 
-As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`). O `lastro-web` ainda não faz parte do compose.
+As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT`).
 
 As imagens dos migrators são geradas para linux-x64 (o bundle do EF é self-contained com `-r linux-x64`), então a stack é só x64 por enquanto.
 
 **Migrations.** `customers-migrator` e `proposals-migrator` são jobs de execução única: aplicam um bundle de migrations do EF Core assim que o SQL Server fica saudável e terminam. Cada API só sobe depois do seu migrator concluir. O bundle aplica apenas migrations pendentes, então subir o compose de novo não recria nem apaga nada. Os dois migrators aparecem como `Exited (0)` em `docker compose ps -a`, o que é esperado.
 
 Em produção o bundle rodaria como um job separado (etapa de CI/CD ou Job do Kubernetes) antes do deploy, não dentro da stack.
+
+O nginx do `web` repassa o IP real no `X-Forwarded-For`, e o customers só confia nesse cabeçalho vindo do IP fixo do nginx (`WEB_IP`, em `ForwardedHeaders__KnownNetworks__0` como `/32`). Sem isso, todo usuário cairia no mesmo balde do rate limit. Confiar na sub-rede inteira não serve: quem chama a porta publicada da API (5171) chega pelo gateway da sub-rede e poderia forjar o IP.
 
 Os serviços recebem toda a configuração por variáveis de ambiente do compose (nenhum segredo vai para a imagem). Para derrubar tudo e apagar os dados: `docker compose down -v`.
 
@@ -107,13 +112,15 @@ Os serviços recebem toda a configuração por variáveis de ambiente do compose
 | `SQLSERVER_PORT` | Porta do SQL Server no host |
 | `MONGO_USER`, `MONGO_PASSWORD` | Credenciais do MongoDB. A senha não pode conter `@`, `:` ou `/` |
 | `MONGO_PORT` | Porta do MongoDB no host |
-| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT` | Portas dos serviços no host (no container, sempre `8080`) |
+| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT` | Portas dos serviços e do frontend no host (no container, sempre `8080`) |
+| `COMPOSE_SUBNET` | Sub-rede fixa da rede do compose (padrão `172.28.0.0/24`). Não pode se sobrepor às redes do host |
+| `WEB_IP` | IP fixo do nginx dentro da `COMPOSE_SUBNET` (padrão `172.28.0.254`); é o único proxy confiável para o `X-Forwarded-For` |
 
 As variáveis de cada serviço (resiliência, rate limit, seed) estão no README do repo correspondente.
 
 ### Ver o fluxo funcionando
 
-O seed loga o id de cada cliente criado. Faça login com um usuário de demonstração e use o token para consultar o cliente, a proposta e os cartões:
+Para ver pela interface, abra http://localhost:5180 e entre com um usuário de demonstração. Pela linha de comando: o seed loga o id de cada cliente criado. Faça login com um usuário de demonstração e use o token para consultar o cliente, a proposta e os cartões:
 
 ```bash
 docker compose logs customers | grep "Seed: created"
@@ -203,14 +210,12 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 
 ## Limitações conhecidas desta entrega
 
-- O frontend não está no compose: a API é usada por `curl` ou cliente HTTP.
 - Não há JWKS: os serviços leem a chave pública de um arquivo, então a rotação de chaves é manual (o `kid` no header já prepara o caminho).
 
 ## Próximos passos
 
 Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHITECTURE.md](ARCHITECTURE.md) (§17 e §18):
 
-- **Frontend `lastro-web`:** cadastro, login e painel, servido por nginx e incluído no compose.
 - **2º cartão sob demanda:** a faixa 501–1000 emite 1 cartão e o cliente pede o 2º (T-407, T-508).
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
 - **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.

@@ -104,6 +104,10 @@ Pontos para comentar:
 - O botão usa os plugins shovel, habilitados na imagem do RabbitMQ (`infra/rabbitmq`).
 - O reprocessamento é idempotente: se a mensagem for movida duas vezes, o cards loga `already processed; ignoring` e não emite cartão de novo.
 
+## Pelo navegador (opcional)
+
+Abra http://localhost:5180 e entre com `premium@lastro.dev`, `basico@lastro.dev` ou `negado@lastro.dev` (senhas no [README](../README.md#usuários-de-demonstração)). O painel mostra os estados da proposta (em análise, aprovada, negada) e os cartões, e o botão de tema alterna entre claro e escuro.
+
 ## Depois da demo
 
 Para voltar aos intervalos padrão sem apagar os dados: `docker compose up -d` (só com o `docker-compose.yml`).

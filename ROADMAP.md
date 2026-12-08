@@ -189,34 +189,34 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 
 ### Frontend (antiga fase 5, `lastro-web`)
 
-- [ ] **T-501 · Setup**
+- [x] **T-501 · Setup**
   - Vite + React + TS + Tailwind.
   - ESLint, Vitest e CI, com cobertura mínima de 80%.
   - Proxy do Vite para `/api/*`.
   - README inicial.
-- [ ] **T-502 · Tema claro e escuro + layout responsivo**
+- [x] **T-502 · Tema claro e escuro + layout responsivo**
   - Segue o sistema por padrão e tem um toggle que fica salvo.
-- [ ] **T-503 · Cliente HTTP com auth**
+- [x] **T-503 · Cliente HTTP com auth**
   - Access token só em memória.
   - Ao carregar a página, chama `/auth/refresh`.
   - Em `401`, tenta o refresh uma vez; se falhar, manda pro login.
-- [ ] **T-504 · Tela de cadastro**
+- [x] **T-504 · Tela de cadastro**
   - Validação no cliente (CPF, e-mail, senha).
   - Mostra os erros vindos do ProblemDetails.
   - Login automático ao concluir.
-- [ ] **T-505 · Tela de login + logout**
-- [ ] **T-506 · Painel: status da proposta**
+- [x] **T-505 · Tela de login + logout**
+- [x] **T-506 · Painel: status da proposta**
   - Estados em análise, negada e aprovada.
   - Polling com backoff e limite de tentativas.
-- [ ] **T-507 · Componente de cartão (HUD)**
+- [x] **T-507 · Componente de cartão (HUD)**
   - Mostra nome, `•••• 1234`, validade e limite.
   - Responsivo e funcionando nos dois temas.
 - [ ] **T-508 · Botão "Pedir outro cartão"**
   - Só aparece quando o cliente ainda tem direito a mais um.
   - Mostra estado de carregamento e trata o `409`.
-- [ ] **T-509 · Imagem nginx**
+- [x] **T-509 · Imagem nginx**
   - Serve o build e faz proxy de `/api/*` para os serviços.
-- [ ] **Compose: frontend + nginx**
+- [x] **Compose: frontend + nginx**
   - O compose completo (T-602) passa a subir o frontend.
   - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
 - [ ] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).

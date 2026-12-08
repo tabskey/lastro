@@ -15,7 +15,7 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 | `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh, §10), seed de demonstração, publica `ClienteCadastrado` |
 | `lastro-proposals` | API .NET 10 | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta, publica `PropostaGerada` |
 | `lastro-cards` | API .NET 10 | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
-| `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` (em desenvolvimento, fora da entrega do case) |
+| `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` |
 | `lastro` | Repo guarda-chuva (porta de entrada) | README com visão geral e prints das telas, `ARCHITECTURE.md`, `ROADMAP.md`, fluxograma draw.io, docker-compose |
 
 **Todos os repos têm README**, com: o que o repo faz, como rodar localmente, variáveis de ambiente, decisões técnicas e o que acontece em caso de falha (para os serviços). Cada README aponta para o `lastro`, que é a porta de entrada do projeto (portfólio e avaliação).
@@ -51,7 +51,7 @@ flowchart LR
 5. Se a proposta foi aprovada, o `lastro-cards` consome `PropostaGerada` e:
    - guarda o **direito** do cliente (quantos cartões pode ter e com qual limite);
    - emite **todos os cartões da faixa** automaticamente (1 ou 2, de forma idempotente).
-6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling. (Próximo passo: na entrega do case, a consulta é pelos GETs com o id do cliente.)
+6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling.
 
 O sistema tem **consistência eventual**: logo após o cadastro, a proposta e os cartões podem ainda não existir. O GET responde `404` até lá, e o frontend trata isso como "em análise".
 
@@ -285,8 +285,6 @@ No frontend: `eslint`, `tsc --noEmit` e `vitest --coverage`.
 
 ## 14. Frontend (`lastro-web`)
 
-Em desenvolvimento, fora da entrega do case (ROADMAP, "Próximos passos").
-
 - React + Vite + TypeScript + Tailwind, servido por nginx no compose.
 - **Responsivo** e com **tema claro e escuro** (`dark:` do Tailwind; segue o sistema e tem um toggle que fica salvo).
 - **Telas**
@@ -295,12 +293,15 @@ Em desenvolvimento, fora da entrega do case (ROADMAP, "Próximos passos").
   3. **Painel:**
      - status da proposta (em análise / negada / aprovada);
      - cartões em formato visual (nome, `•••• 1234`, validade, limite);
-- **Polling** enquanto a proposta ou os cartões responderem `404`, com backoff e um limite de tentativas.
-- **Auth:** o access token fica em memória. Ao recarregar a página, o app chama `/auth/refresh`, e o cookie é enviado automaticamente. Em `401`, tenta o refresh uma vez; se falhar, volta pro login.
+- **Polling** enquanto a proposta ou os cartões responderem `404`, com backoff de 1/2/4/8/10 s e no máximo 10 tentativas.
+- **Roteamento:** react-router.
+- **Auth:** o access token fica em memória. Ao recarregar a página, o app chama `/auth/refresh`, e o cookie é enviado automaticamente. Em `401`, tenta o refresh uma vez; se falhar, volta pro login. O refresh é single-flight entre abas com `navigator.locks`, para o refresh token rotativo não ser consumido duas vezes.
+- **nginx:** roda sem root (porta 8080) e com CSP `script-src 'self'`; por isso o bootstrap do tema fica em `public/theme-init.js`, não inline.
+- **Fontes:** Google Fonts.
 
 ## 15. Ambiente local (repo `lastro`)
 
-- O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB e os 3 serviços. O `lastro-web` entra com o frontend (ROADMAP, Próximos passos).
+- O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB, os 3 serviços e o `lastro-web` (nginx). A rede do compose tem sub-rede fixa (`COMPOSE_SUBNET`, padrão `172.28.0.0/24`) e o nginx um IP fixo (`WEB_IP`, padrão `172.28.0.254`). O customers confia no `X-Forwarded-For` só vindo desse IP (`ForwardedHeaders__KnownNetworks__0` = `WEB_IP/32`): o nginx envia `$proxy_add_x_forwarded_for`, então o rate limit por IP enxerga o usuário real. Confiar na sub-rede inteira permitiria forjar o IP pela porta publicada da API, que chega pelo gateway da sub-rede.
 - O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled`. Chaves não ficam nele: são arquivos gerados por `scripts/dev-keys.sh`.
 - **Chaves JWT de dev:** `scripts/dev-keys.sh` gera `secrets/jwt-private.pem` e `secrets/jwt-public.pem` (pasta no `.gitignore`). O script é idempotente e nunca sobrescreve chaves existentes. No compose, o `lastro-customers` monta só a chave privada, e `lastro-proposals` e `lastro-cards` montam só a pública, ambas *read-only*.
 - **`keys-init`:** serviço de execução única do compose (busybox) que copia as chaves de `./secrets` para volumes nomeados, com a privada em `0400` para o UID 1654 das imagens .NET. Os arquivos do host nunca são alterados, e sem as chaves ele falha avisando para rodar `scripts/dev-keys.sh`.
