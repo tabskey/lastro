@@ -39,15 +39,41 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 
 ## Como rodar
 
-O T-002 traz o `docker-compose.yml` só com as dependências (RabbitMQ com management e delayed exchange, SQL Server e MongoDB). O T-602 (compose completo) adiciona os 3 serviços, e aí um único comando sobe tudo. O `lastro-web` entra depois, com o frontend (ver "Próximos passos" no [ROADMAP](ROADMAP.md#próximos-passos)).
+### Subir tudo
 
-```bash
-cp .env.example .env
-podman compose up -d --build   # ou: docker compose up -d --build
-podman compose ps              # aguarde os 3 containers ficarem "healthy"
+Os repositórios precisam estar clonados lado a lado (o compose usa `../lastro-*` como contexto de build):
+
+```
+lastro-workspace/
+  lastro/              <- este repo (docker-compose.yml)
+  lastro-customers/
+  lastro-proposals/
+  lastro-cards/
 ```
 
-Painel do RabbitMQ: http://localhost:15672 (usuário e senha do `.env`). Para derrubar tudo e apagar os dados: `podman compose down -v`.
+```bash
+cd lastro
+cp .env.example .env
+docker compose up -d --build   # ou: podman compose up -d --build
+docker compose ps
+```
+
+| Serviço | URL | Saúde |
+|---|---|---|
+| customers | http://localhost:5171 | `/health` |
+| proposals | http://localhost:5172 | `/health` |
+| cards | http://localhost:5175 | `/health` |
+| RabbitMQ (painel) | http://localhost:15672 | usuário e senha do `.env` |
+
+As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`). O `lastro-web` ainda não faz parte do compose.
+
+As imagens dos migrators são geradas para linux-x64 (o bundle do EF é self-contained com `-r linux-x64`), então a stack é só x64 por enquanto.
+
+**Migrations.** `customers-migrator` e `proposals-migrator` são jobs de execução única: aplicam um bundle de migrations do EF Core assim que o SQL Server fica saudável e terminam. Cada API só sobe depois do seu migrator concluir. O bundle aplica apenas migrations pendentes, então subir o compose de novo não recria nem apaga nada. Os dois migrators aparecem como `Exited (0)` em `docker compose ps -a`, o que é esperado.
+
+Em produção o bundle rodaria como um job separado (etapa de CI/CD ou Job do Kubernetes) antes do deploy, não dentro da stack.
+
+Os serviços recebem toda a configuração por variáveis de ambiente do compose (nenhum segredo vai para a imagem). Para derrubar tudo e apagar os dados: `docker compose down -v`.
 
 ## Documentação
 
@@ -84,10 +110,12 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 ## Usuários de demonstração
 
-Criados pelo seed do `lastro-customers` (`Seed:Enabled=true`), pelo mesmo caminho do cadastro. As senhas entram aqui com o seed (T-601).
+Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real.
 
-| Usuário | Resultado esperado |
-|---|---|
-| `negado@lastro.dev` | Proposta negada |
-| `basico@lastro.dev` | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | 2 cartões de R$ 5.000 |
+| E-mail | Senha | Score no bureau | Resultado esperado |
+|---|---|---|---|
+| `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
+| `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 2 cartões de R$ 5.000, emitidos de uma vez |
+
+Os logins só funcionam se nenhum outro registro usar esses CPFs ou e-mails. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).

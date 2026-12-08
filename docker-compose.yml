@@ -1,4 +1,10 @@
-# Somente dependências. O T-602 adiciona os serviços.
+name: lastro
+
+x-rabbit-env: &rabbit-env
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Username: ${RABBITMQ_USER}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD}
+
 services:
   rabbitmq:
     build: ./infra/rabbitmq
@@ -52,6 +58,80 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  customers-migrator:
+    build:
+      context: ../lastro-customers
+      target: migrator
+    image: localhost/lastro-customers-migrator
+    restart: "no"
+    environment:
+      # efbundle builds the app host at run time; Program.cs fails fast without these (no broker connection is made).
+      <<: *rabbit-env
+      ConnectionStrings__Customers: "Server=sqlserver,1433;Database=customers;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  customers:
+    build: ../lastro-customers
+    image: localhost/lastro-customers
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Customers: "Server=sqlserver,1433;Database=customers;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      Seed__Enabled: "true"
+      <<: *rabbit-env
+    ports:
+      - "${CUSTOMERS_PORT:-5171}:8080"
+    depends_on:
+      customers-migrator:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  proposals-migrator:
+    build:
+      context: ../lastro-proposals
+      target: migrator
+    image: localhost/lastro-proposals-migrator
+    restart: "no"
+    environment:
+      # efbundle builds the app host at run time; Program.cs fails fast without these (no broker connection is made).
+      <<: *rabbit-env
+      ConnectionStrings__Proposals: "Server=sqlserver,1433;Database=proposals;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  proposals:
+    build: ../lastro-proposals
+    image: localhost/lastro-proposals
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Proposals: "Server=sqlserver,1433;Database=proposals;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      <<: *rabbit-env
+    ports:
+      - "${PROPOSALS_PORT:-5172}:8080"
+    depends_on:
+      proposals-migrator:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  cards:
+    build: ../lastro-cards
+    image: localhost/lastro-cards
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Cards: "mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin&serverSelectionTimeoutMS=3000"
+      <<: *rabbit-env
+    ports:
+      - "${CARDS_PORT:-5175}:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
 
 volumes:
   rabbitmq-data:
