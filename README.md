@@ -110,10 +110,12 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 ## Usuários de demonstração
 
-Criados pelo seed do `lastro-customers` (`Seed:Enabled=true`), pelo mesmo caminho do cadastro. As senhas entram aqui com o seed (T-601).
+Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real.
 
-| Usuário | Resultado esperado |
-|---|---|
-| `negado@lastro.dev` | Proposta negada |
-| `basico@lastro.dev` | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | 1 cartão de R$ 5.000, pode pedir o 2º |
+| E-mail | Senha | Score no bureau | Resultado esperado |
+|---|---|---|---|
+| `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
+| `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 2 cartões de R$ 5.000, emitidos de uma vez |
+
+Os logins só funcionam se nenhum outro registro usar esses CPFs ou e-mails. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).

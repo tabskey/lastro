@@ -79,6 +79,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Customers: "Server=sqlserver,1433;Database=customers;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      Seed__Enabled: "true"
       <<: *rabbit-env
     ports:
       - "${CUSTOMERS_PORT:-5171}:8080"
