@@ -127,11 +127,11 @@ Movida para [Próximos passos](#próximos-passos).
 - [x] **T-603 · lastro · Fluxograma draw.io**
   - Cobre os 3 serviços, o hub de mensageria, o bureau, as DLQs e a autenticação (como próximo passo).
   - Exportado em `.drawio` e `.png`.
-- [ ] **T-604 · todos os repos · README final**
+- [x] **T-604 · todos os repos · README final**
   - Como rodar, variáveis de ambiente e decisões técnicas.
   - O que acontece em cada falha (serviços).
   - Usuários de demonstração (`lastro`).
-- [ ] **T-605 · Roteiro de demonstração**
+- [x] **T-605 · Roteiro de demonstração**
   - Fluxo feliz com os 3 usuários de seed (negado, 1 cartão, 2 cartões).
   - Falha: parar o Mongo, mostrar o retry nos logs e a mensagem indo para a `_error`.
   - Reprocessamento da mensagem pela UI do RabbitMQ.
@@ -142,7 +142,7 @@ Fora do escopo da entrega do case. Ficam registrados aqui, na ordem sugerida.
 
 ### Autenticação (antiga fase 2, `lastro-customers`)
 
-T-201 e T-202 estão prontos na branch `feat/phase-2-auth`, sem merge.
+T-201 a T-204 estão prontos na branch `feat/phase-2-auth`, sem merge.
 Ao subir no compose, as chaves JWT precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): as chaves de dev são `0600` e pertencem ao usuário do host.
 
 - [x] **T-201 · Hash de senha e política mínima**
@@ -151,11 +151,11 @@ Ao subir no compose, as chaves JWT precisam ser legíveis pelo usuário do conta
 - [x] **T-202 · Emissão de JWT RS256**
   - Chave privada vinda da configuração.
   - Claims: `sub` (CustomerId) e `name`. Expira em 15 minutos.
-- [ ] **T-203 · `POST /api/v1/auth/login`**
+- [x] **T-203 · `POST /api/v1/auth/login`**
   - Devolve o access token no corpo e o refresh token num cookie `httpOnly` + `Secure` + `SameSite=Strict`, com `Path=/api/v1/auth`.
   - Credencial inválida responde `401` genérico, sem dizer se o erro foi no e-mail ou na senha.
   - Rate limit aplicado.
-- [ ] **T-204 · `POST /api/v1/auth/refresh` com rotação**
+- [x] **T-204 · `POST /api/v1/auth/refresh` com rotação**
   - Lê o refresh token do cookie (guardado com hash no banco).
   - Cada uso gera um par novo.
   - Reuso de um token já usado revoga toda a família.
