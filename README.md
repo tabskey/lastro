@@ -37,6 +37,10 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 4. Se aprovada, o cards emite os cartões da faixa (1 ou 2).
 5. O frontend faz login e mostra proposta e cartões; enquanto não existem, trata como "em análise".
 
+## Fluxograma
+
+[docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs e, tracejados, o frontend e a autenticação (próximos passos).
+
 ## Como rodar
 
 ### Subir tudo
