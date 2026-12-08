@@ -6,6 +6,26 @@ x-rabbit-env: &rabbit-env
   RabbitMq__Password: ${RABBITMQ_PASSWORD}
 
 services:
+  # The API images run as UID 1654 and the host keys are 0600: copy them into volumes with the right owner (host files are never changed).
+  keys-init:
+    image: docker.io/library/busybox:1.37
+    restart: "no"
+    volumes:
+      - ./secrets:/src:ro
+      - jwt-private:/private
+      - jwt-public:/public
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ ! -f /src/jwt-private.pem ] || [ ! -f /src/jwt-public.pem ]; then
+          echo "Chaves JWT não encontradas em ./secrets. Rode ./scripts/dev-keys.sh e suba de novo." >&2
+          exit 1
+        fi
+        install -o 1654 -g 1654 -m 0400 /src/jwt-private.pem /private/jwt-private.pem
+        install -m 0444 /src/jwt-public.pem /public/jwt-public.pem
+
   rabbitmq:
     build: ./infra/rabbitmq
     image: localhost/lastro-rabbitmq:4.2
@@ -80,10 +100,17 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Customers: "Server=sqlserver,1433;Database=customers;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
       Seed__Enabled: "true"
+      Jwt__PrivateKeyPath: /run/secrets/jwt/jwt-private.pem
+      # Local stack: testers don't depend on the internet or get simple passwords rejected; production enables it.
+      PasswordBreachCheck__Enabled: "false"
       <<: *rabbit-env
     ports:
       - "${CUSTOMERS_PORT:-5171}:8080"
+    volumes:
+      - jwt-private:/run/secrets/jwt:ro
     depends_on:
+      keys-init:
+        condition: service_completed_successfully
       customers-migrator:
         condition: service_completed_successfully
       rabbitmq:
@@ -109,10 +136,15 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Proposals: "Server=sqlserver,1433;Database=proposals;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__PublicKeyPath: /run/secrets/jwt/jwt-public.pem
       <<: *rabbit-env
     ports:
       - "${PROPOSALS_PORT:-5172}:8080"
+    volumes:
+      - jwt-public:/run/secrets/jwt:ro
     depends_on:
+      keys-init:
+        condition: service_completed_successfully
       proposals-migrator:
         condition: service_completed_successfully
       rabbitmq:
@@ -124,10 +156,15 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Cards: "mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin&serverSelectionTimeoutMS=3000"
+      Jwt__PublicKeyPath: /run/secrets/jwt/jwt-public.pem
       <<: *rabbit-env
     ports:
       - "${CARDS_PORT:-5175}:8080"
+    volumes:
+      - jwt-public:/run/secrets/jwt:ro
     depends_on:
+      keys-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
       mongodb:
@@ -137,3 +174,5 @@ volumes:
   rabbitmq-data:
   sqlserver-data:
   mongodb-data:
+  jwt-private:
+  jwt-public:

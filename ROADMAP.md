@@ -87,7 +87,7 @@ Movida para [Próximos passos](#próximos-passos).
   - Retry com intervalos, delayed redelivery, Kill Switch e fila `_error`.
   - Teste com o harness simulando falha do bureau.
 - [x] **T-308 · `GET /api/v1/propostas/{clienteId}`**
-  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
+  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos). (protegido depois pelo owner check, Próximos passos › Autenticação)
   - Responde `404` enquanto a proposta não existe.
 
 ## Fase 4 — Emissão de cartões (`lastro-cards`)
@@ -108,7 +108,7 @@ Movida para [Próximos passos](#próximos-passos).
 - [x] **T-405 · Resiliência do consumer**
   - Retry, redelivery, Kill Switch e fila `_error`.
 - [x] **T-406 · `GET /api/v1/cartoes/{clienteId}`**
-  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
+  - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos). (protegido depois pelo owner check, Próximos passos › Autenticação)
   - Devolve os cartões mascarados e o limite por cartão.
 
 ## Fase 5 — Frontend (`lastro-web`)
@@ -140,10 +140,12 @@ Movida para [Próximos passos](#próximos-passos).
 
 Fora do escopo da entrega do case. Ficam registrados aqui, na ordem sugerida.
 
+O bloco Autenticação foi feito depois da entrega, nas branches `feat/phase-2-auth`.
+
 ### Autenticação (antiga fase 2, `lastro-customers`)
 
-T-201 a T-204 estão prontos na branch `feat/phase-2-auth`, sem merge.
-Ao subir no compose, as chaves JWT precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): as chaves de dev são `0600` e pertencem ao usuário do host.
+Integrada ao compose; entra na `main` junto com as branches `feat/phase-2-auth` de customers, proposals e cards.
+As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NET rodam como UID 1654: o serviço `keys-init` do compose resolve, copiando as chaves para volumes com o dono certo.
 
 - [x] **T-201 · Hash de senha e política mínima**
   - `PasswordHasher<T>`; a senha nunca aparece em log nem em resposta.
@@ -159,17 +161,17 @@ Ao subir no compose, as chaves JWT precisam ser legíveis pelo usuário do conta
   - Lê o refresh token do cookie (guardado com hash no banco).
   - Cada uso gera um par novo.
   - Reuso de um token já usado revoga toda a família.
-- [ ] **T-205 · `POST /api/v1/auth/logout`**
+- [x] **T-205 · `POST /api/v1/auth/logout`**
   - Revoga o refresh token e limpa o cookie.
-- [ ] **T-206 · Validação de JWT nas outras APIs**
+- [x] **T-206 · Validação de JWT nas outras APIs**
   - Configuração `JwtBearer` com a chave pública.
   - Política "dono do recurso": o `{clienteId}` da rota precisa bater com o `sub`, senão `404`.
   - Documentado para reaproveitar em proposals e cards.
-- [ ] **T-207 · Proteger `GET /clientes/{id}`**
+- [x] **T-207 · Proteger `GET /clientes/{id}`**
   - Exige JWT e aplica a política de dono.
-- [ ] **Owner check nos GETs de proposals e cards**
+- [x] **Owner check nos GETs de proposals e cards**
   - `GET /propostas/{clienteId}` e `GET /cartoes/{clienteId}` passam a exigir JWT e a política de dono (T-206).
-- [ ] **Política de senha NIST SP 800-63B rev. 4**
+- [x] **Política de senha NIST SP 800-63B rev. 4**
   - Mínimo de 15 caracteres (já vem com o T-201 da branch) e consulta ao Have I Been Pwned (k-anonymity).
 
 ### Resiliência e cartões
