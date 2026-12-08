@@ -122,6 +122,10 @@ O log `Seed: created` só aparece quando os clientes são criados, ou seja, na p
 
 Mensagens que esgotam as tentativas vão para `<Fila>_error` (`ClienteCadastrado_error`, `PropostaGerada_error`). Corrigida a causa, reprocesse pelo painel do RabbitMQ: Queues → `<Fila>_error` → **Move messages** para a fila original. Os plugins shovel que habilitam esse botão já vêm na imagem do RabbitMQ (`infra/rabbitmq`). Os consumidores são idempotentes, então reprocessar nunca duplica proposta nem cartão.
 
+### Roteiro de demonstração
+
+[docs/demo.md](docs/demo.md): o fluxo feliz com os 3 perfis, o Mongo fora do ar com retry até a `_error` e o reprocessamento pela UI. A demo usa o `docker-compose.demo.yml`, que só comprime os intervalos de retry.
+
 ## Decisões técnicas
 
 - **Um banco por serviço:** SQL Server no customers e no proposals; MongoDB no cards, com um documento por cliente.

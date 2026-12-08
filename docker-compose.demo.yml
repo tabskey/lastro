@@ -1,0 +1,23 @@
+# SOMENTE PARA DEMONSTRAÇÃO. Comprime os intervalos de retry/redelivery para a mensagem chegar à fila _error
+# em segundos, ao vivo. Os padrões de produção (retry 1s/5s/15s, redelivery 1/5/15 min, Kill Switch com
+# ativação em 10 mensagens) valem com o docker-compose.yml sozinho.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+# Todos os índices de cada array são definidos, para não misturar valores da demo com os padrões.
+
+x-demo-resilience: &demo-resilience
+  Resilience__RetryIntervals__0: "00:00:01"
+  Resilience__RetryIntervals__1: "00:00:01"
+  Resilience__RetryIntervals__2: "00:00:01"
+  Resilience__RedeliveryIntervals__0: "00:00:05"
+  Resilience__RedeliveryIntervals__1: "00:00:05"
+  Resilience__RedeliveryIntervals__2: "00:00:05"
+  # Evita que o Kill Switch pause o consumo antes de a mensagem chegar à _error.
+  Resilience__KillSwitchActivationThreshold: "100"
+
+services:
+  proposals:
+    environment:
+      <<: *demo-resilience
+  cards:
+    environment:
+      <<: *demo-resilience
