@@ -50,7 +50,7 @@ flowchart LR
 4. O `lastro-proposals` consome o evento, pede o score ao bureau, aplica a política de crédito, salva a proposta e grava `PropostaGerada` no outbox.
 5. Se a proposta foi aprovada, o `lastro-cards` consome `PropostaGerada` e:
    - guarda o **direito** do cliente (quantos cartões pode ter e com qual limite);
-   - emite **todos os cartões da faixa** automaticamente (1 ou 2, de forma idempotente).
+   - emite o **1º cartão** automaticamente, de forma idempotente. Na faixa 501–1000, o 2º fica sob demanda: o cliente pede por `POST /api/v1/cartoes/{clienteId}` (§18.2).
 6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling.
 
 O sistema tem **consistência eventual**: logo após o cadastro, a proposta e os cartões podem ainda não existir. O GET responde `404` até lá, e o frontend trata isso como "em análise".
@@ -120,7 +120,8 @@ tests/
 ### 6.3 lastro-cards
 
 - **Consome:** `PropostaGerada`.
-- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, exige JWT e dono (§18.1). Devolve `customerId`, `maxCards`, `limitPerCard` e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
+- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, exige JWT e dono (§18.1). Devolve `customerId`, `maxCards`, `limitPerCard`, `remainingCards` (quantos ainda pode pedir) e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
+- **Endpoint:** `POST /api/v1/cartoes/{clienteId}`, exige JWT e dono. Pede o 2º cartão: `201` quando emite, `409` no máximo, `404` sem proposta aprovada (§18.2).
 - **Persistência:** MongoDB. Um documento por cliente, com o `customerId` como `_id`:
 
   ```json
@@ -189,7 +190,7 @@ A implementação usada aqui é o **`FakeBureauScoreProvider`**, um fake in-proc
    |---|---|---|
    | Negado | 80 | 0 cartões |
    | Básico | 350 | 1 cartão de R$ 1.000 |
-   | Premium | 820 | 2 cartões de R$ 5.000 |
+   | Premium | 820 | 1 cartão de R$ 5.000 e direito a pedir o 2º |
 
 2. **Qualquer outro CPF** cai na fórmula determinística de renda + idade:
 
@@ -207,7 +208,7 @@ Trocar o fake por um bureau real é só uma linha de DI.
 |---|---|---|---|
 | 0–100 | Negado | — | 0 |
 | 101–500 | Aprovado | R$ 1.000 | 1 (emitido na aprovação) |
-| 501–1000 | Aprovado | R$ 5.000 | 2 (emitidos na aprovação) |
+| 501–1000 | Aprovado | R$ 5.000 | 2 (o 1º emitido na aprovação, o 2º sob demanda) |
 
 A política é uma tabela de faixas, não uma cadeia de `if`. Os testes `[Theory]` cobrem todas as bordas: 0, 100, 101, 500, 501 e 1000.
 
@@ -253,7 +254,7 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
   |---|---|---|
   | `negado@lastro.dev` | score 80 | Proposta negada |
   | `basico@lastro.dev` | score 350 | 1 cartão de R$ 1.000 |
-  | `premium@lastro.dev` | score 820 | 2 cartões de R$ 5.000 |
+  | `premium@lastro.dev` | score 820 | 1 cartão de R$ 5.000 e direito a pedir o 2º |
 
 ## 12. Observabilidade (mínimo)
 
@@ -320,7 +321,7 @@ Nenhuma no momento.
 
 ## 18. Evolução planejada
 
-Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.1) está implementada; o restante segue fora da entrega do case.
+Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.1) e a API do 2º cartão (§18.2) estão implementadas; o restante segue fora da entrega do case.
 
 ### 18.1 JWT e checagem de dono nos GETs (implementado)
 
@@ -329,7 +330,7 @@ Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.
 - Chaves RSA de dev geradas por `scripts/dev-keys.sh` e copiadas pelo `keys-init` (não vão no `.env.example`).
 - No compose, as chaves precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): resolvido pelo `keys-init`.
 
-### 18.2 2º cartão sob demanda
+### 18.2 2º cartão sob demanda (API implementada; o botão é o T-508)
 
 - Na faixa 501–1000, a aprovação emite só o 1º cartão e o 2º fica sob demanda (ter 2 cartões é opcional).
 - O `GET /api/v1/cartoes/{clienteId}` volta a devolver quantos cartões o cliente ainda pode pedir.

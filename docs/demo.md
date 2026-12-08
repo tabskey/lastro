@@ -41,7 +41,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/<
 |---|---|---|
 | `negado` (score 80) | `Denied` | `404`: nenhum cartão |
 | `basico` (score 350) | `Approved`, 1 × R$ 1.000 | 1 cartão `**** **** **** NNNN` |
-| `premium` (score 820) | `Approved`, 2 × R$ 5.000 | 2 cartões, emitidos de uma vez |
+| `premium` (score 820) | `Approved`, 2 × R$ 5.000 | 1 cartão; o 2º sai pelo `POST /api/v1/cartoes/<id>` |
 
 Pontos para comentar:
 
@@ -97,7 +97,7 @@ Frase para dizer ao vivo:
 
 1. Religue o Mongo: `docker compose start mongodb`.
 2. No painel: **Queues** → `PropostaGerada_error` → seção **Move messages** → destino `PropostaGerada` → **Move messages**.
-3. O log do cards mostra `Issued 2 cards for customer <id>`, e `GET /api/v1/cartoes/<id>` devolve os 2 cartões. Use o `TOKEN_FALHA` nessa consulta.
+3. O log do cards mostra `Issued first card for customer <id>`, e `GET /api/v1/cartoes/<id>` devolve o 1º cartão. Use o `TOKEN_FALHA` nessa consulta.
 
 Pontos para comentar:
 
