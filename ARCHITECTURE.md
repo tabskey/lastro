@@ -12,10 +12,10 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 
 | Repo | Tipo | Responsabilidade |
 |---|---|---|
-| `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh), seed de demonstração, publica `ClienteCadastrado` |
+| `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh; em andamento, §18), seed de demonstração, publica `ClienteCadastrado` |
 | `lastro-proposals` | API .NET 10 | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta, publica `PropostaGerada` |
 | `lastro-cards` | API .NET 10 | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
-| `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` |
+| `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` (em desenvolvimento, fora da entrega do case) |
 | `lastro` | Repo guarda-chuva (porta de entrada) | README com visão geral e prints das telas, `ARCHITECTURE.md`, `ROADMAP.md`, fluxograma draw.io, docker-compose |
 
 **Todos os repos têm README**, com: o que o repo faz, como rodar localmente, variáveis de ambiente, decisões técnicas e o que acontece em caso de falha (para os serviços). Cada README aponta para o `lastro`, que é a porta de entrada do projeto (portfólio e avaliação).
@@ -51,7 +51,7 @@ flowchart LR
 5. Se a proposta foi aprovada, o `lastro-cards` consome `PropostaGerada` e:
    - guarda o **direito** do cliente (quantos cartões pode ter e com qual limite);
    - emite **todos os cartões da faixa** automaticamente (1 ou 2, de forma idempotente).
-6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling.
+6. O frontend faz login e mostra a proposta e os cartões. Enquanto eles não existem, faz polling. (Próximo passo: na entrega do case, a consulta é pelos GETs com o id do cliente.)
 
 O sistema tem **consistência eventual**: logo após o cadastro, a proposta e os cartões podem ainda não existir. O GET responde `404` até lá, e o frontend trata isso como "em análise".
 
@@ -93,9 +93,10 @@ tests/
 - **Endpoints**
   - `POST /api/v1/clientes`: público, com rate limit.
   - `GET /api/v1/clientes/{id}`: aberto nesta entrega (JWT + dono: ver §18).
-  - `POST /api/v1/auth/login`: público, com rate limit.
-  - `POST /api/v1/auth/refresh`: público, com rate limit.
-  - `POST /api/v1/auth/logout`: revoga o refresh token e limpa o cookie.
+  - Autenticação (em andamento na `feat/phase-2-auth`, §18):
+    - `POST /api/v1/auth/login`: público, com rate limit.
+    - `POST /api/v1/auth/refresh`: público, com rate limit.
+    - `POST /api/v1/auth/logout`: revoga o refresh token e limpa o cookie.
 - **Dados do cadastro:** nome, CPF, e-mail, data de nascimento, renda mensal e senha.
 - **Validações:**
   - CPF com dígito verificador.
@@ -227,6 +228,8 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
 
 ## 10. Segurança
 
+A autenticação abaixo está em andamento na branch `feat/phase-2-auth` (§18). Na entrega do case, os GETs são abertos e o rate limit cobre só o cadastro (README do `lastro`, "Limitações conhecidas").
+
 - **Autenticação**
   - JWT **RS256**: o `lastro-customers` assina com a chave privada, e os outros serviços só têm a pública.
   - **Chaves fora do git:** o par RSA é lido de arquivos PEM indicados por `Jwt__PrivateKeyPath` (só no `lastro-customers`) e `Jwt__PublicKeyPath` (nos serviços que validam). Nenhuma chave privada, nem de dev, é commitada. O header do token leva o `kid` (thumbprint da chave, RFC 7638), preparando a rotação.
@@ -284,6 +287,8 @@ No frontend: `eslint`, `tsc --noEmit` e `vitest --coverage`.
 
 ## 14. Frontend (`lastro-web`)
 
+Em desenvolvimento, fora da entrega do case (ROADMAP, "Próximos passos").
+
 - React + Vite + TypeScript + Tailwind, servido por nginx no compose.
 - **Responsivo** e com **tema claro e escuro** (`dark:` do Tailwind; segue o sistema e tem um toggle que fica salvo).
 - **Telas**
@@ -315,7 +320,7 @@ Nenhuma no momento.
 
 ## 18. Evolução planejada
 
-Desenho já decidido, fora da entrega do case (ROADMAP v0.4, "Próximos passos"). A autenticação (T-201 e T-202 prontos) está na branch `feat/phase-2-auth`, sem merge.
+Desenho já decidido, fora da entrega do case (ROADMAP v0.4, "Próximos passos"). A autenticação (T-201 a T-204 prontos) está na branch `feat/phase-2-auth`, sem merge.
 
 ### 18.1 JWT e checagem de dono nos GETs
 
