@@ -62,4 +62,5 @@ CLAUDE.md
 /skills/
 
 # Local secrets (dev JWT keys)
-secrets/
+secrets/*
+!secrets/.gitkeep

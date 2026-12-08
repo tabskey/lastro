@@ -26,16 +26,17 @@ Entregue na `main` de cada repo:
 - Proposta por score: bureau fake (fórmula renda/idade e CPFs de demonstração), política de faixas e publicação de `PropostaGerada` via outbox, com inbox contra duplicatas.
 - Emissão dos cartões da faixa (1 ou 2) no MongoDB, de forma idempotente.
 - Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error`, com reprocessamento pela UI do RabbitMQ.
-- Consulta de cliente, proposta e cartões por `GET`, com CPF e número do cartão mascarados.
+- Autenticação: login com JWT RS256, refresh com rotação e logout, política de senha pelo NIST SP 800-63B rev. 4 (com checagem no Have I Been Pwned).
+- Consulta de cliente, proposta e cartões por `GET`, com JWT e checagem de dono, e com CPF e número do cartão mascarados.
 - Um compose que sobe as dependências, os migrators e os 3 serviços, com seed dos 3 perfis de demonstração.
 
-Fora desta entrega: frontend, autenticação e os demais itens de [Próximos passos](#próximos-passos).
+Fora desta entrega: o frontend e os demais itens de [Próximos passos](#próximos-passos).
 
 ## Repositórios
 
 | Repo | Responsabilidade |
 |---|---|
-| [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes e seed de demonstração; publica `ClienteCadastrado`. A autenticação está em andamento (veja [Limitações conhecidas](#limitações-conhecidas-desta-entrega)) |
+| [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (login, refresh e logout com JWT) e seed de demonstração; publica `ClienteCadastrado` |
 | [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
 | [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
 | [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx). Em desenvolvimento, fora desta entrega |
@@ -48,11 +49,12 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 2. O proposals consome o evento, consulta o score e aplica a política de crédito.
 3. O proposals salva a proposta e publica `PropostaGerada`.
 4. Se aprovada, o cards emite os cartões da faixa (1 ou 2).
-5. Proposta e cartões são consultados por `GET` com o id do cliente. Enquanto não existem, a resposta é `404` (o fluxo é assíncrono).
+5. O usuário faz login (`POST /api/v1/auth/login`) e recebe um access token JWT.
+6. Com o token, consulta proposta e cartões por `GET` com o id do cliente. Só o dono do id enxerga o recurso. Enquanto não existem, a resposta é `404` (o fluxo é assíncrono).
 
 ## Fluxograma
 
-[docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs e, tracejados, o frontend e a autenticação (próximos passos).
+[docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs, autenticação JWT e, tracejado, o frontend (próximo passo).
 
 ## Como rodar
 
@@ -68,9 +70,12 @@ lastro-workspace/
   lastro-cards/
 ```
 
+Antes de subir os serviços, gere as chaves JWT de desenvolvimento com `scripts/dev-keys.sh` (idempotente; as chaves ficam em `secrets/`, fora do git). O serviço `keys-init` do compose copia as chaves para volumes com o dono certo (as imagens .NET rodam como UID 1654 e as chaves do host são `0600`); os arquivos do host nunca são alterados.
+
 ```bash
 cd lastro
 cp .env.example .env
+./scripts/dev-keys.sh
 docker compose up -d --build   # ou: podman compose up -d --build
 docker compose ps
 ```
@@ -108,13 +113,24 @@ As variáveis de cada serviço (resiliência, rate limit, seed) estão no README
 
 ### Ver o fluxo funcionando
 
-O seed loga o id de cada cliente criado. Com ele, consulte a proposta e os cartões:
+O seed loga o id de cada cliente criado. Faça login com um usuário de demonstração e use o token para consultar o cliente, a proposta e os cartões:
 
 ```bash
 docker compose logs customers | grep "Seed: created"
-curl http://localhost:5172/api/v1/propostas/<clienteId>
-curl http://localhost:5175/api/v1/cartoes/<clienteId>
+
+curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}'
+
+# com jq, guardando só o token:
+TOKEN=$(curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}' | jq -r .accessToken)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5171/api/v1/clientes/<clienteId>
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5172/api/v1/propostas/<clienteId>
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/<clienteId>
 ```
+
+O login responde `{accessToken, tokenType, expiresIn}` (sem o id: ele vem do log do seed ou do `sub` do token) e grava o refresh token no cookie `lastro_refresh`. O token vale 15 minutos. Com o id de outra pessoa, o `GET` responde `404`; sem token, `401`. Os endpoints de auth estão no README do `lastro-customers`.
 
 O log `Seed: created` só aparece quando os clientes são criados, ou seja, na primeira subida após um `docker compose down -v`.
 
@@ -133,6 +149,9 @@ Mensagens que esgotam as tentativas vão para `<Fila>_error` (`ClienteCadastrado
 - **Vertical Slices + Minimal API**, sem MediatR. Porta e adapter só no bureau (`IScoreProvider`), a única dependência externa real.
 - **Migrations** por bundle do EF Core, num job de execução única, nunca na subida da API.
 - **LGPD:** CPF mascarado em logs e respostas, cartão só com os 4 últimos dígitos, score não exposto e logs com ids, nunca com entidades.
+- **JWT RS256:** o customers assina com a chave privada, e proposals e cards só têm a pública (`Jwt__PublicKeyPath`), então um serviço comprometido não consegue emitir tokens. Access token de 15 min; refresh opaco, com hash no banco e rotação a cada uso.
+- **Checagem de dono responde `404`:** `GET` de outro cliente não diz se o recurso existe (proteção contra IDOR).
+- **Política de senha:** NIST SP 800-63B rev. 4 (mínimo de 15 caracteres, sem regras de composição), lista local de senhas vazadas e Have I Been Pwned com k-anonymity. Se o HIBP estiver fora do ar, o cadastro segue (fail-open). No compose local a checagem fica desligada (`PasswordBreachCheck__Enabled=false`); em produção ela é ligada.
 - **Idioma:** código em inglês; rotas e eventos em português, porque são o contrato do case.
 
 Os motivos de cada decisão estão no [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -172,7 +191,7 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 ## Usuários de demonstração
 
-Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real. Nesta entrega não há login na `main`: as senhas servem para a autenticação em andamento. Na `main`, consulte os perfis pelo id (veja "Ver o fluxo funcionando").
+Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real. Os logins funcionam (veja "Ver o fluxo funcionando").
 
 | E-mail | Senha | Score no bureau | Resultado esperado |
 |---|---|---|---|
@@ -184,15 +203,16 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 
 ## Limitações conhecidas desta entrega
 
-As rotas GET não exigem autenticação: quem tiver o id de um cliente vê seus cartões mascarados e limites. Os ids são UUID v7 (74 bits aleatórios), então não são enumeráveis, mas o id não deve funcionar como credencial. A correção (JWT + checagem de dono, T-206) está desenhada no ARCHITECTURE §18.1. A autenticação está em andamento na branch `feat/phase-2-auth` (T-201 a T-204 prontos: política de senha, JWT RS256, login e refresh com rotação) e fica fora da `main` até a entrega.
+- O frontend não está no compose: a API é usada por `curl` ou cliente HTTP.
+- Não há JWKS: os serviços leem a chave pública de um arquivo, então a rotação de chaves é manual (o `kid` no header já prepara o caminho).
 
 ## Próximos passos
 
 Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHITECTURE.md](ARCHITECTURE.md) (§17 e §18):
 
-- **Autenticação:** merge da `feat/phase-2-auth` (política de senha, JWT, login e refresh), logout, validação do JWT nas outras APIs e checagem de dono em todos os GETs (T-205 a T-207).
 - **Frontend `lastro-web`:** cadastro, login e painel, servido por nginx e incluído no compose.
 - **2º cartão sob demanda:** a faixa 501–1000 emite 1 cartão e o cliente pede o 2º (T-407, T-508).
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
-- **Senhas vazadas:** checagem no Have I Been Pwned.
-- **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, OpenTelemetry, deploy em nuvem e imagens multi-arquitetura.
+- **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.
+- **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, deploy em nuvem e imagens multi-arquitetura.
+- **OpenTelemetry:** traces distribuídos. É preciso filtrar o `url.full` do cliente HTTP do HIBP, porque o prefixo do hash da senha vai na URL.

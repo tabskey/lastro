@@ -12,7 +12,7 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 
 | Repo | Tipo | Responsabilidade |
 |---|---|---|
-| `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh; em andamento, §18), seed de demonstração, publica `ClienteCadastrado` |
+| `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh, §10), seed de demonstração, publica `ClienteCadastrado` |
 | `lastro-proposals` | API .NET 10 | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta, publica `PropostaGerada` |
 | `lastro-cards` | API .NET 10 | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
 | `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` (em desenvolvimento, fora da entrega do case) |
@@ -92,8 +92,8 @@ tests/
 
 - **Endpoints**
   - `POST /api/v1/clientes`: público, com rate limit.
-  - `GET /api/v1/clientes/{id}`: aberto nesta entrega (JWT + dono: ver §18).
-  - Autenticação (em andamento na `feat/phase-2-auth`, §18):
+  - `GET /api/v1/clientes/{id}`: exige JWT e dono (§18.1).
+  - Autenticação:
     - `POST /api/v1/auth/login`: público, com rate limit.
     - `POST /api/v1/auth/refresh`: público, com rate limit.
     - `POST /api/v1/auth/logout`: revoga o refresh token e limpa o cookie.
@@ -104,14 +104,14 @@ tests/
   - Campos obrigatórios.
   - Idade mínima de 18 anos.
   - Renda maior ou igual a 0.
-  - Política mínima de senha.
+  - Política mínima de senha, conforme o NIST SP 800-63B rev. 4 (ver §10).
 - **Persistência:** SQL Server + EF Core (migrations). Índices únicos em CPF e e-mail.
 - **Publica:** `ClienteCadastrado`, via outbox transacional do MassTransit (EF Core).
 
 ### 6.2 lastro-proposals
 
 - **Consome:** `ClienteCadastrado`.
-- **Endpoint:** `GET /api/v1/propostas/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18).
+- **Endpoint:** `GET /api/v1/propostas/{clienteId}`, exige JWT e dono (§18.1).
 - **Score:** vem de um `IScoreProvider` (ver seção 8).
 - **Persistência:** SQL Server + EF Core. Índice único em `CustomerId`, garantindo uma proposta por cliente.
 - **Publica:** `PropostaGerada`, via outbox.
@@ -120,7 +120,7 @@ tests/
 ### 6.3 lastro-cards
 
 - **Consome:** `PropostaGerada`.
-- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18). Devolve `customerId`, `maxCards`, `limitPerCard` e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
+- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, exige JWT e dono (§18.1). Devolve `customerId`, `maxCards`, `limitPerCard` e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
 - **Persistência:** MongoDB. Um documento por cliente, com o `customerId` como `_id`:
 
   ```json
@@ -228,16 +228,17 @@ O README de cada serviço explica **o que acontece em cada falha**, não só qua
 
 ## 10. Segurança
 
-A autenticação abaixo está em andamento na branch `feat/phase-2-auth` (§18). Na entrega do case, os GETs são abertos e o rate limit cobre só o cadastro (README do `lastro`, "Limitações conhecidas").
-
 - **Autenticação**
   - JWT **RS256**: o `lastro-customers` assina com a chave privada, e os outros serviços só têm a pública.
+  - **Chaves fora do git:** o par RSA é lido de arquivos PEM indicados por `Jwt__PrivateKeyPath` (só no `lastro-customers`) e `Jwt__PublicKeyPath` (nos serviços que validam). Nenhuma chave privada, nem de dev, é commitada. O header do token leva o `kid` (thumbprint da chave, RFC 7638), preparando a rotação.
   - **Access token** de vida curta (ex.: 15 min), guardado **só em memória** no frontend.
   - **Refresh token** opaco, enviado num cookie `httpOnly` + `Secure` + `SameSite=Strict`, com `Path=/api/v1/auth`. No banco ele fica **com hash**.
   - **Rotação** a cada uso: um refresh reutilizado revoga toda a família de tokens.
-  - Senha guardada com hash pelo `PasswordHasher<T>`.
+  - Senha guardada com hash pelo `PasswordHasher<T>` (PBKDF2 com salt por senha).
+  - **Política de senha pelo NIST SP 800-63B rev. 4** (§3.1.1.2, versão final de 2025): como a senha é o único fator de autenticação, o mínimo é **15 caracteres** (SHALL; 8 só seria permitido com MFA); máximo de 128, contados em code points (emoji e espaços valem); **sem regras de composição** (maiúscula, número, símbolo), que levam a padrões previsíveis como `Senha@123`. Recusa senha de um único caractere repetido, senha igual ao e-mail (igualdade com o CPF já é impossível pelo mínimo de 15) e senha de uma lista embutida de senhas vazadas com 15+ caracteres (SecLists, MIT), informando o motivo, como o NIST exige. Normaliza a senha em NFC antes de validar e de gerar o hash. **Espaços fazem parte da senha**, inclusive nas pontas: não há trim antes do hash, e o login aplica exatamente a mesma normalização. O trim só é usado para comparar com a lista de bloqueio e com o e-mail. PBKDF2 com 210.000 iterações (recomendação da OWASP). A senha nunca aparece em log nem em resposta, nem nas mensagens de validação.
+  - **Have I Been Pwned (Pwned Passwords)**, implementado: a senha é conferida contra centenas de milhões de senhas vazadas por *k-anonymity*, e só os 5 primeiros caracteres do hash SHA-1 saem do servidor (a senha nunca). A requisição usa `Add-Padding`, para esconder o tamanho da resposta. É *fail-open*: com timeout de 2 s, se o serviço estiver fora do ar ou lento, o cadastro segue (a lista embutida continua valendo). O logging do `HttpClient` fica desligado para esse client, porque o prefixo do hash iria na URL. Em `PasswordBreachCheck__Enabled`, o padrão é ligado fora de Development, e o compose local o desliga (sem depender da internet e sem rejeitar senhas simples em testes).
 - **Mesma origem:** o nginx do `lastro-web` serve o front e faz proxy de `/api/*`. Em dev, quem faz esse papel é o proxy do Vite. Assim não precisamos de CORS com credenciais.
-- **Rate limiting:** `RateLimiter` nativo, janela deslizante por IP, em cadastro, login e refresh. Quem passar do limite recebe `429` com `Retry-After`.
+- **Rate limiting:** `RateLimiter` nativo, janela deslizante por IP, em cadastro, login e refresh (o logout compartilha o limite do refresh). Quem passar do limite recebe `429` com `Retry-After`.
 - **LGPD:** CPF mascarado nos logs e nas respostas (`***.***.***-12`), cartão só com os 4 últimos dígitos.
 - **Em produção:** usaríamos um IdP dedicado (Keycloak, Entra ID). Aqui a autenticação fica no `lastro-customers` pelo escopo do case, e o README registra essa decisão.
 
@@ -300,7 +301,9 @@ Em desenvolvimento, fora da entrega do case (ROADMAP, "Próximos passos").
 ## 15. Ambiente local (repo `lastro`)
 
 - O `docker-compose` sobe RabbitMQ (com management e delayed exchange), SQL Server, MongoDB e os 3 serviços. O `lastro-web` entra com o frontend (ROADMAP, Próximos passos).
-- O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled`.
+- O `.env.example` traz todas as variáveis, incluindo `Seed:Enabled`. Chaves não ficam nele: são arquivos gerados por `scripts/dev-keys.sh`.
+- **Chaves JWT de dev:** `scripts/dev-keys.sh` gera `secrets/jwt-private.pem` e `secrets/jwt-public.pem` (pasta no `.gitignore`). O script é idempotente e nunca sobrescreve chaves existentes. No compose, o `lastro-customers` monta só a chave privada, e `lastro-proposals` e `lastro-cards` montam só a pública, ambas *read-only*.
+- **`keys-init`:** serviço de execução única do compose (busybox) que copia as chaves de `./secrets` para volumes nomeados, com a privada em `0400` para o UID 1654 das imagens .NET. Os arquivos do host nunca são alterados, e sem as chaves ele falha avisando para rodar `scripts/dev-keys.sh`.
 
 ## 16. Decisões em aberto
 
@@ -316,14 +319,14 @@ Nenhuma no momento.
 
 ## 18. Evolução planejada
 
-Desenho já decidido, fora da entrega do case (ROADMAP v0.4, "Próximos passos"). A autenticação (T-201 a T-204 prontos) está na branch `feat/phase-2-auth`, sem merge.
+Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.1) está implementada; o restante segue fora da entrega do case.
 
-### 18.1 JWT e checagem de dono nos GETs
+### 18.1 JWT e checagem de dono nos GETs (implementado)
 
 - `GET /api/v1/clientes/{id}`, `GET /api/v1/propostas/{clienteId}` e `GET /api/v1/cartoes/{clienteId}` passam a exigir JWT (validado com a chave pública, §10).
 - **Autorização:** proteção contra **IDOR**. O `{id}`/`{clienteId}` da rota precisa bater com a claim `sub`, caso contrário a API responde `404`, sem revelar que o recurso existe.
-- O `.env.example` passa a trazer as chaves RSA de dev.
-- No compose, as chaves JWT precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET).
+- Chaves RSA de dev geradas por `scripts/dev-keys.sh` e copiadas pelo `keys-init` (não vão no `.env.example`).
+- No compose, as chaves precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): resolvido pelo `keys-init`.
 
 ### 18.2 2º cartão sob demanda
 
