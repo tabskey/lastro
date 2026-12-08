@@ -119,12 +119,12 @@ tests/
 ### 6.3 lastro-cards
 
 - **Consome:** `PropostaGerada`.
-- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18). Devolve os cartões mascarados e o limite por cartão.
-- **Persistência:** MongoDB. Um documento por cliente:
+- **Endpoint:** `GET /api/v1/cartoes/{clienteId}`, aberto nesta entrega (JWT + dono: ver §18). Devolve `customerId`, `maxCards`, `limitPerCard` e os cartões com o número mascarado (`**** **** **** 1234`), validade, limite e status. O nome do titular não sai na resposta.
+- **Persistência:** MongoDB. Um documento por cliente, com o `customerId` como `_id`:
 
   ```json
   {
-    "customerId": "…",
+    "_id": "…",
     "proposalId": "…",
     "maxCards": 2,
     "limitPerCard": 5000,
@@ -132,7 +132,7 @@ tests/
   }
   ```
 
-- **Idempotência do consumer:** índice único em `proposalId`. Um evento repetido não gera cartões novos.
+- **Idempotência do consumer:** o `_id` (= `customerId`) garante um documento por cliente, e o índice único `ux_proposalId` impede cartões repetidos. Um evento repetido não gera cartões novos.
 - **Dados do cartão:**
   - Número gerado com Luhn válido e BIN de teste. Só os últimos 4 dígitos são guardados e expostos.
   - CVV não é gerado nem armazenado.

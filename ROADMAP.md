@@ -22,13 +22,13 @@
 - [x] **T-003 · lastro · Template de PR e convenção de commits**
   - `.github/pull_request_template.md` (contexto, mudança, como testar, impacto no roadmap).
   - Seção sobre commits semânticos no README.
-- [~] **T-004 · todos os serviços · Esqueleto .NET 10**
+- [x] **T-004 · todos os serviços · Esqueleto .NET 10**
   - Solution com `Api` (Minimal API) e `UnitTests` (xUnit).
   - Serilog, `/health` e `.editorconfig`.
   - `TreatWarningsAsErrors` ligado.
   - README inicial (o que o serviço faz e como rodar).
   - `.gitignore` com os arquivos de IA.
-- [~] **T-005 · todos os serviços · Pipeline de CI**
+- [x] **T-005 · todos os serviços · Pipeline de CI**
   - Format check, build e test com coverlet.
   - O pipeline falha com cobertura abaixo de 80% (Domain + Features).
 
@@ -70,23 +70,23 @@ Movida para [Próximos passos](#próximos-passos).
   - Devolve status, `MaxCards` e `LimitPerCard`.
   - Testes nas bordas: 0, 100, 101, 500, 501 e 1000.
   - Score fora do intervalo 0–1000 lança exceção.
-- [ ] **T-302 · `IScoreProvider` + fórmula renda/idade**
+- [x] **T-302 · `IScoreProvider` + fórmula renda/idade**
   - Fórmula do ARCHITECTURE §8.1.
   - Testes com exemplos e com as bordas de idade e renda.
-- [ ] **T-303 · `FakeBureauScoreProvider`**
+- [x] **T-303 · `FakeBureauScoreProvider`**
   - Responde os CPFs de demonstração com score fixo.
   - Qualquer outro CPF cai na fórmula.
   - Registrado no DI por configuração.
-- [ ] **T-305 · Entidade `Proposal` e persistência**
+- [x] **T-305 · Entidade `Proposal` e persistência**
   - EF Core + migration.
   - Índice único em `CustomerId`.
-- [ ] **T-306 · Consumer de `ClienteCadastrado`**
+- [x] **T-306 · Consumer de `ClienteCadastrado`**
   - Consulta o bureau, aplica a política, salva e publica `PropostaGerada` via outbox.
   - Idempotente: um evento repetido não gera nova proposta.
-- [ ] **T-307 · Resiliência do consumer**
+- [x] **T-307 · Resiliência do consumer**
   - Retry com intervalos, delayed redelivery, Kill Switch e fila `_error`.
   - Teste com o harness simulando falha do bureau.
-- [ ] **T-308 · `GET /api/v1/propostas/{clienteId}`**
+- [x] **T-308 · `GET /api/v1/propostas/{clienteId}`**
   - Aberto, sem JWT nesta entrega (a checagem de dono está em Próximos passos).
   - Responde `404` enquanto a proposta não existe.
 
