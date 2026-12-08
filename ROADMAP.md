@@ -179,7 +179,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [ ] **T-304 · Modo caos do bureau**
   - `Bureau:FailureRate` e `Bureau:LatencyMs`, desligados por padrão.
   - Testes com aleatoriedade injetável (sem flaky).
-- [ ] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
+- [x] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
   - Responde `201` quando emite, `409` quando o cliente já atingiu o máximo e `404` quando não há proposta aprovada.
   - Update atômico: só adiciona o cartão se `cards.length < maxCards`.
   - Teste de concorrência: dois pedidos simultâneos não passam do máximo.
