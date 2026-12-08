@@ -60,3 +60,6 @@ nunit-*.xml
 .claude/
 CLAUDE.md
 /skills/
+
+# Local secrets (dev JWT keys)
+secrets/
