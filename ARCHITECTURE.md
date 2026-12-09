@@ -4,7 +4,7 @@
 
 ## 1. Contexto
 
-Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe os cartões da faixa (1 ou 2). Os serviços se comunicam por mensageria assíncrona.
+Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe o 1º cartão e, na faixa 501–1000, pode pedir um 2º. Os serviços se comunicam por mensageria assíncrona.
 
 Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um motivo que caiba em uma frase.
 
@@ -14,7 +14,7 @@ Princípio guia: **simples, explicável e realista**. Cada peça precisa ter um 
 |---|---|---|
 | `lastro-customers` | API .NET 10 | Cadastro de clientes, autenticação (JWT + refresh, §10), seed de demonstração, publica `ClienteCadastrado` |
 | `lastro-proposals` | API .NET 10 | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta, publica `PropostaGerada` |
-| `lastro-cards` | API .NET 10 | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
+| `lastro-cards` | API .NET 10 | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda (§18.2) |
 | `lastro-web` | React + Vite + Tailwind + nginx | Cadastro, login e painel com proposta e cartões; o nginx serve o front e faz proxy de `/api/*` |
 | `lastro` | Repo guarda-chuva (porta de entrada) | README com visão geral e prints das telas, `ARCHITECTURE.md`, `ROADMAP.md`, fluxograma draw.io, docker-compose |
 
@@ -199,6 +199,8 @@ A implementação usada aqui é o **`FakeBureauScoreProvider`**, um fake in-proc
    ageScore    = 18–24 → 50 · 25–34 → 150 · 35–59 → 300 · 60+ → 200
    score       = min(incomeScore + ageScore, 1000)
    ```
+
+   A idade é calculada na data UTC de `ClienteCadastrado.OccurredAt`, não na hora do consumo. Assim a decisão é reproduzível: reprocessar a mesma mensagem dias depois (por exemplo, da `_error`) dá o mesmo score.
 
 Trocar o fake por um bureau real é só uma linha de DI.
 

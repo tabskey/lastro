@@ -211,6 +211,11 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 ## Limitações conhecidas desta entrega
 
 - Não há JWKS: os serviços leem a chave pública de um arquivo, então a rotação de chaves é manual (o `kid` no header já prepara o caminho).
+- **Banco como `sa`:** no compose, as APIs se conectam ao SQL Server como `sa`. Em produção, cada serviço teria um usuário com permissão só no próprio banco (o migrator pode ter mais privilégio), senão um bug em um serviço alcança o banco do outro.
+- **Uma credencial do RabbitMQ para todos:** qualquer serviço poderia publicar uma `PropostaGerada`, e o cards confia no evento. Em produção, cada serviço teria um usuário com escrita só na exchange que publica.
+- **O `409` do cadastro revela que o CPF ou o e-mail já existe.** O rate limit reduz o volume, mas não elimina a enumeração. Em produção, a resposta seria igual nos dois casos e o titular seria avisado por e-mail.
+- **Rate limit em memória:** com N instâncias, o limite efetivo vira N vezes o configurado.
+- **Sessão sem vida máxima:** cada rotação do refresh token renova as 24 h, então uma sessão em uso contínuo não expira (detalhe no README do `lastro-customers`).
 
 ## Próximos passos
 
@@ -219,4 +224,8 @@ Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHIT
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
 - **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.
 - **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, deploy em nuvem e imagens multi-arquitetura.
+- **Índice do Mongo na subida:** hoje, se o Mongo não estiver pronto, a criação do `ux_proposalId` só loga um warning e não tenta de novo. O certo é retry com backoff ou um health check que confirme o índice.
+- **Rate limit do login também por conta:** uma segunda partição por e-mail normalizado (contra credential stuffing vindo de muitos IPs) e agrupamento de IPv6 por /64.
+- **`Ignore<ArgumentException>` mais estreito:** os consumidores ignoram qualquer `ArgumentException` no retry. O certo é ignorar só as exceções de domínio, para um bug de infraestrutura não ir direto para a `_error`.
+- **Rate limit distribuído** (Redis) para escalar horizontalmente.
 - **OpenTelemetry:** traces distribuídos. É preciso filtrar o `url.full` do cliente HTTP do HIBP, porque o prefixo do hash da senha vai na URL.
