@@ -127,7 +127,7 @@ Outra fonte é o log do seed (`docker compose logs customers | grep "Seed: creat
 
 #### Postman
 
-Importe [docs/postman/lastro.postman_collection.json](docs/postman/lastro.postman_collection.json) (Import → arquivo) e rode **Login** primeiro. O script dele guarda o token e o id (o `sub` do token) nas variáveis da collection, e as requisições **Cliente**, **Proposta** e **Cartões** já os usam. O perfil padrão é o `basico`; para trocar, mude `email` e `password` nas variáveis da collection (aba Variables) e rode **Login** de novo. As URLs das APIs também ficam nas variáveis (`customersUrl`, `proposalsUrl`, `cardsUrl`).
+Importe [docs/postman/lastro.postman_collection.json](docs/postman/lastro.postman_collection.json) (Import → arquivo) e rode **Login** primeiro. O script dele guarda o token e o id (o `sub` do token) nas variáveis da collection, e as requisições **Cliente**, **Proposta**, **Cartões** e **Pedir 2º cartão** já os usam. **Pedir 2º cartão** faz o `POST` do cartão adicional: com o `premium`, responde `201` na primeira vez e `409` na segunda (o `basico` já está no máximo e responde `409` direto). O perfil padrão é o `basico`; para trocar, mude `email` e `password` nas variáveis da collection (aba Variables) e rode **Login** de novo. As URLs das APIs também ficam nas variáveis (`customersUrl`, `proposalsUrl`, `cardsUrl`).
 
 #### curl
 
