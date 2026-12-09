@@ -2,21 +2,13 @@
 
 Fluxo de concessão de crédito em microsserviços: cadastro, proposta por score e cartões, ligados por mensageria assíncrona.
 
-## Telas
-
-<!-- Prints e GIF das telas entram aqui (sem arquivos ainda):
-![Cadastro](docs/images/cadastro.png)
-![Painel](docs/images/painel.png)
-![Fluxo](docs/images/fluxo.gif)
--->
-
-Em breve.
-
 ## O que é
 
 Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe o 1º cartão e, na faixa mais alta, pode pedir um 2º. Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
 
 Princípio guia: simples, explicável e realista. Este repo é a porta de entrada do projeto: visão geral, documentação e ambiente local.
+
+> Não é da área de tecnologia? Comece por [Entenda o Lastro em 2 minutos](docs/entenda-o-projeto.md).
 
 ## Escopo do case
 
@@ -25,7 +17,8 @@ Entregue na `main` de cada repo:
 - Cadastro de clientes com validação (CPF, idade, renda), rate limit por IP e publicação de `ClienteCadastrado` via outbox.
 - Proposta por score: bureau fake (fórmula renda/idade e CPFs de demonstração), política de faixas e publicação de `PropostaGerada` via outbox, com inbox contra duplicatas.
 - Emissão do 1º cartão na aprovação, de forma idempotente, e do 2º sob demanda por `POST`, com update atômico no MongoDB.
-- Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error`, com reprocessamento pela UI do RabbitMQ.
+  O case diz "até 2 cartões" na faixa 501–1000: o 1º é emitido na aprovação e o 2º sob demanda (`POST /api/v1/cartoes/{clienteId}`). A proposta já carrega `MaxCards = 2`, então emitir os dois automaticamente seria uma mudança pontual no consumer.
+- Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error` (dead-letter queues do MassTransit), com reprocessamento pela UI do RabbitMQ.
 - Autenticação: login com JWT RS256, refresh com rotação e logout, política de senha pelo NIST SP 800-63B rev. 4 (com checagem no Have I Been Pwned).
 - Consulta de cliente, proposta e cartões por `GET`, com JWT e checagem de dono, e com CPF e número do cartão mascarados.
 - Frontend `lastro-web` (cadastro, login e painel com proposta e cartões), servido por nginx.
@@ -35,12 +28,12 @@ Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
 
 ## Repositórios
 
-| Repo | Responsabilidade |
-|---|---|
+| Repo                                                            | Responsabilidade                                                                                                         |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (login, refresh e logout com JWT) e seed de demonstração; publica `ClienteCadastrado` |
-| [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
-| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda |
-| [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx) |
+| [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada`                        |
+| [lastro-cards](https://github.com/tabskey/lastro-cards)         | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda                                                           |
+| [lastro-web](https://github.com/tabskey/lastro-web)             | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx)                                          |
 
 ## Fluxo
 
@@ -82,12 +75,12 @@ docker compose up -d --build   # ou: podman compose up -d --build
 docker compose ps
 ```
 
-| Serviço | URL | Saúde |
-|---|---|---|
-| customers | http://localhost:5171 | `/health` |
-| proposals | http://localhost:5172 | `/health` |
-| cards | http://localhost:5175 | `/health` |
-| web (frontend) | http://localhost:5180 | abre a tela de login |
+| Serviço           | URL                    | Saúde                     |
+| ----------------- | ---------------------- | ------------------------- |
+| customers         | http://localhost:5171  | `/health`                 |
+| proposals         | http://localhost:5172  | `/health`                 |
+| cards             | http://localhost:5175  | `/health`                 |
+| web (frontend)    | http://localhost:5180  | abre a tela de login      |
 | RabbitMQ (painel) | http://localhost:15672 | usuário e senha do `.env` |
 
 As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT`).
@@ -104,17 +97,17 @@ Os serviços recebem toda a configuração por variáveis de ambiente do compose
 
 ### Variáveis de ambiente (`.env`)
 
-| Variável | Uso |
-|---|---|
-| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Credenciais do RabbitMQ (painel e serviços) |
-| `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` | Portas do AMQP e do painel no host |
-| `MSSQL_SA_PASSWORD` | Senha do `sa`. Precisa atender à complexidade do SQL Server e não pode conter `;` |
-| `SQLSERVER_PORT` | Porta do SQL Server no host |
-| `MONGO_USER`, `MONGO_PASSWORD` | Credenciais do MongoDB. A senha não pode conter `@`, `:` ou `/` |
-| `MONGO_PORT` | Porta do MongoDB no host |
-| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT` | Portas dos serviços e do frontend no host (no container, sempre `8080`) |
-| `COMPOSE_SUBNET` | Sub-rede fixa da rede do compose (padrão `172.28.0.0/24`). Não pode se sobrepor às redes do host |
-| `WEB_IP` | IP fixo do nginx dentro da `COMPOSE_SUBNET` (padrão `172.28.0.254`); é o único proxy confiável para o `X-Forwarded-For` |
+| Variável                                                     | Uso                                                                                                                     |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD`                         | Credenciais do RabbitMQ (painel e serviços)                                                                             |
+| `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`                  | Portas do AMQP e do painel no host                                                                                      |
+| `MSSQL_SA_PASSWORD`                                          | Senha do `sa`. Precisa atender à complexidade do SQL Server e não pode conter `;`                                       |
+| `SQLSERVER_PORT`                                             | Porta do SQL Server no host                                                                                             |
+| `MONGO_USER`, `MONGO_PASSWORD`                               | Credenciais do MongoDB. A senha não pode conter `@`, `:` ou `/`                                                         |
+| `MONGO_PORT`                                                 | Porta do MongoDB no host                                                                                                |
+| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT` | Portas dos serviços e do frontend no host (no container, sempre `8080`)                                                 |
+| `COMPOSE_SUBNET`                                             | Sub-rede fixa da rede do compose (padrão `172.28.0.0/24`). Não pode se sobrepor às redes do host                        |
+| `WEB_IP`                                                     | IP fixo do nginx dentro da `COMPOSE_SUBNET` (padrão `172.28.0.254`); é o único proxy confiável para o `X-Forwarded-For` |
 
 As variáveis de cada serviço (resiliência, rate limit, seed) estão no README do repo correspondente.
 
@@ -188,16 +181,16 @@ build(infra): add dependencies compose with RabbitMQ, SQL Server and MongoDB
 docs(roadmap): mark T-101 as done
 ```
 
-| Tipo | Uso |
-|---|---|
-| `feat` | Funcionalidade nova |
-| `fix` | Correção de bug |
-| `test` | Testes sem mudança de código de produção |
+| Tipo       | Uso                                         |
+| ---------- | ------------------------------------------- |
+| `feat`     | Funcionalidade nova                         |
+| `fix`      | Correção de bug                             |
+| `test`     | Testes sem mudança de código de produção    |
 | `refactor` | Mudança de código sem alterar comportamento |
-| `docs` | Documentação e roadmap |
-| `chore` | Manutenção que não se encaixa nos demais |
-| `ci` | Pipeline de CI |
-| `build` | Build, dependências e compose |
+| `docs`     | Documentação e roadmap                      |
+| `chore`    | Manutenção que não se encaixa nos demais    |
+| `ci`       | Pipeline de CI                              |
+| `build`    | Build, dependências e compose               |
 
 Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `lastro`.
 
@@ -209,17 +202,22 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real. Os logins funcionam (veja "Ver o fluxo funcionando").
 
-| E-mail | Senha | Score no bureau | Resultado esperado |
-|---|---|---|---|
-| `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
-| `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 1 cartão de R$ 5.000 e direito a pedir o 2º |
+| E-mail               | Senha                       | Score no bureau | Resultado esperado                          |
+| -------------------- | --------------------------- | --------------- | ------------------------------------------- |
+| `negado@lastro.dev`  | `demo-password-negado-123`  | 80              | Proposta negada                             |
+| `basico@lastro.dev`  | `demo-password-basico-123`  | 350             | 1 cartão de R$ 1.000                        |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820             | 1 cartão de R$ 5.000 e direito a pedir o 2º |
 
 O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).
 
 ## Limitações conhecidas desta entrega
 
 - Não há JWKS: os serviços leem a chave pública de um arquivo, então a rotação de chaves é manual (o `kid` no header já prepara o caminho).
+- **Banco como `sa`:** no compose, as APIs se conectam ao SQL Server como `sa`. Em produção, cada serviço teria um usuário com permissão só no próprio banco (o migrator pode ter mais privilégio), senão um bug em um serviço alcança o banco do outro.
+- **Uma credencial do RabbitMQ para todos:** qualquer serviço poderia publicar uma `PropostaGerada`, e o cards confia no evento. Em produção, cada serviço teria um usuário com escrita só na exchange que publica.
+- **O `409` do cadastro revela que o CPF ou o e-mail já existe.** O rate limit reduz o volume, mas não elimina a enumeração. Em produção, a resposta seria igual nos dois casos e o titular seria avisado por e-mail.
+- **Rate limit em memória:** com N instâncias, o limite efetivo vira N vezes o configurado.
+- **Sessão sem vida máxima:** cada rotação do refresh token renova as 24 h, então uma sessão em uso contínuo não expira (detalhe no README do `lastro-customers`).
 
 ## Próximos passos
 
@@ -228,4 +226,8 @@ Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHIT
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
 - **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.
 - **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, deploy em nuvem e imagens multi-arquitetura.
+- **Índice do Mongo na subida:** hoje, se o Mongo não estiver pronto, a criação do `ux_proposalId` só loga um warning e não tenta de novo. O certo é retry com backoff ou um health check que confirme o índice.
+- **Rate limit do login também por conta:** uma segunda partição por e-mail normalizado (contra credential stuffing vindo de muitos IPs) e agrupamento de IPv6 por /64.
+- **`Ignore<ArgumentException>` mais estreito:** os consumidores ignoram qualquer `ArgumentException` no retry. O certo é ignorar só as exceções de domínio, para um bug de infraestrutura não ir direto para a `_error`.
+- **Rate limit distribuído** (Redis) para escalar horizontalmente.
 - **OpenTelemetry:** traces distribuídos. É preciso filtrar o `url.full` do cliente HTTP do HIBP, porque o prefixo do hash da senha vai na URL.
