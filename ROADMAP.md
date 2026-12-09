@@ -219,7 +219,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [x] **Compose: frontend + nginx**
   - O compose completo (T-602) passa a subir o frontend.
   - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
-- [ ] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).
+- [x] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).
 
 ---
 
