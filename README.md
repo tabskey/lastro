@@ -120,26 +120,35 @@ As variáveis de cada serviço (resiliência, rate limit, seed) estão no README
 
 ### Ver o fluxo funcionando
 
-Para ver pela interface, abra http://localhost:5180 e entre com um usuário de demonstração. Pela linha de comando: o seed loga o id de cada cliente criado. Faça login com um usuário de demonstração e use o token para consultar o cliente, a proposta e os cartões:
+Para ver pela interface, abra http://localhost:5180 e entre com um usuário de demonstração. Para ver só o backend, use o Postman (ou outro cliente de API) ou o `curl`. Nos dois casos o caminho é o mesmo: login, pegar o id do cliente e consultar o cliente, a proposta e os cartões.
+
+#### De onde vem o id do cliente
+
+As consultas usam o id do cliente na rota (`/clientes/{id}`, `/propostas/{id}`, `/cartoes/{id}`), mas o login responde só `{accessToken, tokenType, expiresIn}`. O id está dentro do token: é o claim `sub` do JWT. O token tem três partes separadas por `.`; a do meio é um JSON em base64url, e o `sub` dele é o id. Com `jq`:
 
 ```bash
-docker compose logs customers | grep "Seed: created"
-
-curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}'
-
-# com jq, guardando só o token:
-TOKEN=$(curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}' | jq -r .accessToken)
-
-curl -H "Authorization: Bearer $TOKEN" http://localhost:5171/api/v1/clientes/<clienteId>
-curl -H "Authorization: Bearer $TOKEN" http://localhost:5172/api/v1/propostas/<clienteId>
-curl -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/<clienteId>
+echo "$TOKEN" | jq -rR 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson.sub'
 ```
 
-O login responde `{accessToken, tokenType, expiresIn}` (sem o id: ele vem do log do seed ou do `sub` do token) e grava o refresh token no cookie `lastro_refresh`. O token vale 15 minutos. Com o id de outra pessoa, o `GET` responde `404`; sem token, `401`. Os endpoints de auth estão no README do `lastro-customers`.
+Outra fonte é o log do seed (`docker compose logs customers | grep "Seed: created"`), mas ele só aparece na subida que cria os clientes, ou seja, na primeira após um `docker compose down -v`.
 
-O log `Seed: created` só aparece quando os clientes são criados, ou seja, na primeira subida após um `docker compose down -v`.
+#### Postman
+
+Importe [docs/postman/lastro.postman_collection.json](docs/postman/lastro.postman_collection.json) (Import → arquivo) e rode **Login** primeiro. O script dele guarda o token e o id (o `sub` do token) nas variáveis da collection, e as requisições **Cliente**, **Proposta** e **Cartões** já os usam. O perfil padrão é o `basico`; para trocar, mude `email` e `password` nas variáveis da collection (aba Variables) e rode **Login** de novo. As URLs das APIs também ficam nas variáveis (`customersUrl`, `proposalsUrl`, `cardsUrl`).
+
+#### curl
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}' | jq -r .accessToken)
+ID=$(echo "$TOKEN" | jq -rR 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson.sub')
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5171/api/v1/clientes/$ID
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5172/api/v1/propostas/$ID
+curl -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/$ID
+```
+
+O login também grava o refresh token no cookie `lastro_refresh`. O token vale 15 minutos: depois disso, faça login de novo. Com o id de outra pessoa, o `GET` responde `404`; sem token ou com token vencido, `401`. Os endpoints de auth estão no README do `lastro-customers`.
 
 ### Reprocessar uma fila `_error`
 
