@@ -8,6 +8,8 @@ Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe
 
 Princípio guia: simples, explicável e realista. Este repo é a porta de entrada do projeto: visão geral, documentação e ambiente local.
 
+> Não é da área de tecnologia? Comece por [Entenda o Lastro em 2 minutos](docs/entenda-o-projeto.md).
+
 ## Escopo do case
 
 Entregue na `main` de cada repo:
@@ -26,12 +28,12 @@ Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
 
 ## Repositórios
 
-| Repo | Responsabilidade |
-|---|---|
+| Repo                                                            | Responsabilidade                                                                                                         |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (login, refresh e logout com JWT) e seed de demonstração; publica `ClienteCadastrado` |
-| [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
-| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda |
-| [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx) |
+| [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada`                        |
+| [lastro-cards](https://github.com/tabskey/lastro-cards)         | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda                                                           |
+| [lastro-web](https://github.com/tabskey/lastro-web)             | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx)                                          |
 
 ## Fluxo
 
@@ -73,12 +75,12 @@ docker compose up -d --build   # ou: podman compose up -d --build
 docker compose ps
 ```
 
-| Serviço | URL | Saúde |
-|---|---|---|
-| customers | http://localhost:5171 | `/health` |
-| proposals | http://localhost:5172 | `/health` |
-| cards | http://localhost:5175 | `/health` |
-| web (frontend) | http://localhost:5180 | abre a tela de login |
+| Serviço           | URL                    | Saúde                     |
+| ----------------- | ---------------------- | ------------------------- |
+| customers         | http://localhost:5171  | `/health`                 |
+| proposals         | http://localhost:5172  | `/health`                 |
+| cards             | http://localhost:5175  | `/health`                 |
+| web (frontend)    | http://localhost:5180  | abre a tela de login      |
 | RabbitMQ (painel) | http://localhost:15672 | usuário e senha do `.env` |
 
 As portas mudam pelo `.env` (`CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT`).
@@ -95,17 +97,17 @@ Os serviços recebem toda a configuração por variáveis de ambiente do compose
 
 ### Variáveis de ambiente (`.env`)
 
-| Variável | Uso |
-|---|---|
-| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Credenciais do RabbitMQ (painel e serviços) |
-| `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT` | Portas do AMQP e do painel no host |
-| `MSSQL_SA_PASSWORD` | Senha do `sa`. Precisa atender à complexidade do SQL Server e não pode conter `;` |
-| `SQLSERVER_PORT` | Porta do SQL Server no host |
-| `MONGO_USER`, `MONGO_PASSWORD` | Credenciais do MongoDB. A senha não pode conter `@`, `:` ou `/` |
-| `MONGO_PORT` | Porta do MongoDB no host |
-| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT` | Portas dos serviços e do frontend no host (no container, sempre `8080`) |
-| `COMPOSE_SUBNET` | Sub-rede fixa da rede do compose (padrão `172.28.0.0/24`). Não pode se sobrepor às redes do host |
-| `WEB_IP` | IP fixo do nginx dentro da `COMPOSE_SUBNET` (padrão `172.28.0.254`); é o único proxy confiável para o `X-Forwarded-For` |
+| Variável                                                     | Uso                                                                                                                     |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD`                         | Credenciais do RabbitMQ (painel e serviços)                                                                             |
+| `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`                  | Portas do AMQP e do painel no host                                                                                      |
+| `MSSQL_SA_PASSWORD`                                          | Senha do `sa`. Precisa atender à complexidade do SQL Server e não pode conter `;`                                       |
+| `SQLSERVER_PORT`                                             | Porta do SQL Server no host                                                                                             |
+| `MONGO_USER`, `MONGO_PASSWORD`                               | Credenciais do MongoDB. A senha não pode conter `@`, `:` ou `/`                                                         |
+| `MONGO_PORT`                                                 | Porta do MongoDB no host                                                                                                |
+| `CUSTOMERS_PORT`, `PROPOSALS_PORT`, `CARDS_PORT`, `WEB_PORT` | Portas dos serviços e do frontend no host (no container, sempre `8080`)                                                 |
+| `COMPOSE_SUBNET`                                             | Sub-rede fixa da rede do compose (padrão `172.28.0.0/24`). Não pode se sobrepor às redes do host                        |
+| `WEB_IP`                                                     | IP fixo do nginx dentro da `COMPOSE_SUBNET` (padrão `172.28.0.254`); é o único proxy confiável para o `X-Forwarded-For` |
 
 As variáveis de cada serviço (resiliência, rate limit, seed) estão no README do repo correspondente.
 
@@ -179,16 +181,16 @@ build(infra): add dependencies compose with RabbitMQ, SQL Server and MongoDB
 docs(roadmap): mark T-101 as done
 ```
 
-| Tipo | Uso |
-|---|---|
-| `feat` | Funcionalidade nova |
-| `fix` | Correção de bug |
-| `test` | Testes sem mudança de código de produção |
+| Tipo       | Uso                                         |
+| ---------- | ------------------------------------------- |
+| `feat`     | Funcionalidade nova                         |
+| `fix`      | Correção de bug                             |
+| `test`     | Testes sem mudança de código de produção    |
 | `refactor` | Mudança de código sem alterar comportamento |
-| `docs` | Documentação e roadmap |
-| `chore` | Manutenção que não se encaixa nos demais |
-| `ci` | Pipeline de CI |
-| `build` | Build, dependências e compose |
+| `docs`     | Documentação e roadmap                      |
+| `chore`    | Manutenção que não se encaixa nos demais    |
+| `ci`       | Pipeline de CI                              |
+| `build`    | Build, dependências e compose               |
 
 Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `lastro`.
 
@@ -200,11 +202,11 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 
 Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real. Os logins funcionam (veja "Ver o fluxo funcionando").
 
-| E-mail | Senha | Score no bureau | Resultado esperado |
-|---|---|---|---|
-| `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
-| `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 1 cartão de R$ 5.000 e direito a pedir o 2º |
+| E-mail               | Senha                       | Score no bureau | Resultado esperado                          |
+| -------------------- | --------------------------- | --------------- | ------------------------------------------- |
+| `negado@lastro.dev`  | `demo-password-negado-123`  | 80              | Proposta negada                             |
+| `basico@lastro.dev`  | `demo-password-basico-123`  | 350             | 1 cartão de R$ 1.000                        |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820             | 1 cartão de R$ 5.000 e direito a pedir o 2º |
 
 O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).
 
