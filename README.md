@@ -216,7 +216,6 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 
 Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHITECTURE.md](ARCHITECTURE.md) (§17 e §18):
 
-- **Botão "Pedir outro cartão"** no painel (T-508). A API do 2º cartão sob demanda já existe (T-407).
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
 - **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.
 - **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, deploy em nuvem e imagens multi-arquitetura.

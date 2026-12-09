@@ -321,7 +321,7 @@ Nenhuma no momento.
 
 ## 18. Evolução planejada
 
-Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.1) e a API do 2º cartão (§18.2) estão implementadas; o restante segue fora da entrega do case.
+Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.1) e o 2º cartão sob demanda (§18.2) estão implementados; o restante segue fora da entrega do case.
 
 ### 18.1 JWT e checagem de dono nos GETs (implementado)
 
@@ -330,7 +330,7 @@ Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.
 - Chaves RSA de dev geradas por `scripts/dev-keys.sh` e copiadas pelo `keys-init` (não vão no `.env.example`).
 - No compose, as chaves precisam ser legíveis pelo usuário do container (UID 1654 nas imagens .NET): resolvido pelo `keys-init`.
 
-### 18.2 2º cartão sob demanda (API implementada; o botão é o T-508)
+### 18.2 2º cartão sob demanda (implementado)
 
 - Na faixa 501–1000, a aprovação emite só o 1º cartão e o 2º fica sob demanda (ter 2 cartões é opcional).
 - O `GET /api/v1/cartoes/{clienteId}` volta a devolver quantos cartões o cliente ainda pode pedir.
@@ -339,7 +339,7 @@ Desenho já decidido (ROADMAP v0.4, "Próximos passos"). A autenticação (§18.
   - `409` quando o cliente já atingiu o máximo;
   - `404` quando não há proposta aprovada.
 - **Concorrência no pedido do 2º cartão:** um update atômico só adiciona o cartão se `cards.length < maxCards` (filtro com `$expr` + `$push`). Dois cliques simultâneos não geram 3 cartões.
-- Frontend: botão **"Pedir outro cartão"** quando o cliente ainda tem direito a mais um.
+- Frontend: um espaço tracejado do tamanho de um cartão, com "+" e o texto **"Pedir outro cartão"**, aparece depois dos cartões quando o cliente ainda tem direito a mais um.
 
 ### 18.3 Modo caos do bureau e perfil `chaos`
 
