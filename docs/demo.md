@@ -28,7 +28,7 @@ O seed criou os 3 clientes pelo mesmo fluxo do cadastro real. Pegue os ids no lo
 docker compose logs customers | grep "Seed: created"
 ```
 
-Os GETs exigem token. Para cada perfil, faça login (e-mails e senhas no [README](../README.md#usuários-de-demonstração)) e consulte a proposta e os cartões com o id dele:
+Os GETs exigem token. Para cada perfil, faça login (e-mails e senhas no [README](../README.md#-usuários-de-demonstração)) e consulte a proposta e os cartões com o id dele:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
@@ -108,7 +108,7 @@ Pontos para comentar:
 
 O `premium` tem direito a 2 cartões, mas a aprovação emite só o 1º. O 2º é pedido pelo cliente.
 
-1. Abra http://localhost:5180 e entre com `premium@lastro.dev` (senha no [README](../README.md#usuários-de-demonstração)).
+1. Abra http://localhost:5180 e entre com `premium@lastro.dev` (senha no [README](../README.md#-usuários-de-demonstração)).
 2. O painel mostra o 1º cartão e, abaixo dele, um espaço tracejado com **+** e "Pedir outro cartão".
 3. Clique nele: o texto muda para "Pedindo cartão…", o 2º cartão aparece e o espaço tracejado some, porque o cliente chegou ao máximo.
 4. Entre com `basico@lastro.dev`: ele tem direito a 1 cartão, então o espaço tracejado não aparece.
@@ -133,7 +133,7 @@ Pontos para comentar:
 
 ## Pelo navegador (opcional)
 
-Abra http://localhost:5180 e entre com `premium@lastro.dev`, `basico@lastro.dev` ou `negado@lastro.dev` (senhas no [README](../README.md#usuários-de-demonstração)). O painel mostra os estados da proposta (em análise, aprovada, negada) e os cartões, e o botão de tema alterna entre claro e escuro.
+Abra http://localhost:5180 e entre com `premium@lastro.dev`, `basico@lastro.dev` ou `negado@lastro.dev` (senhas no [README](../README.md#-usuários-de-demonstração)). O painel mostra os estados da proposta (em análise, aprovada, negada) e os cartões, e o botão de tema alterna entre claro e escuro.
 
 ## Depois da demo
 
