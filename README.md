@@ -1,8 +1,23 @@
 # Lastro
 
+> **Crédito com chão firme.** Você se cadastra, o bureau dá o score, a política decide e o cartão aparece no painel, tudo conversando por mensageria, sem perder um evento pelo caminho.
+
+[![customers CI](https://github.com/tabskey/lastro-customers/actions/workflows/ci.yml/badge.svg)](https://github.com/tabskey/lastro-customers/actions/workflows/ci.yml)
+[![proposals CI](https://github.com/tabskey/lastro-proposals/actions/workflows/ci.yml/badge.svg)](https://github.com/tabskey/lastro-proposals/actions/workflows/ci.yml)
+[![cards CI](https://github.com/tabskey/lastro-cards/actions/workflows/ci.yml/badge.svg)](https://github.com/tabskey/lastro-cards/actions/workflows/ci.yml)
+[![web CI](https://github.com/tabskey/lastro-web/actions/workflows/ci.yml/badge.svg)](https://github.com/tabskey/lastro-web/actions/workflows/ci.yml)
+
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![React](https://img.shields.io/badge/React-Vite%20%2B%20TS-61DAFB?logo=react&logoColor=black)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-MassTransit-FF6600?logo=rabbitmq&logoColor=white)
+![SQL Server](https://img.shields.io/badge/SQL%20Server-EF%20Core-CC2927?logo=microsoftsqlserver&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-8.0-47A248?logo=mongodb&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker%20Compose-Podman%20ok-2496ED?logo=docker&logoColor=white)
+![Coverage](https://img.shields.io/badge/cobertura-%E2%89%A5%2080%25-brightgreen)
+
 Fluxo de concessão de crédito em microsserviços: cadastro, proposta por score e cartões, ligados por mensageria assíncrona.
 
-## O que é
+## 🧭 O que é
 
 Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe o 1º cartão e, na faixa mais alta, pode pedir um 2º. Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
 
@@ -10,7 +25,7 @@ Princípio guia: simples, explicável e realista. Este repo é a porta de entrad
 
 > Não é da área de tecnologia? Comece por [Entenda o Lastro em 2 minutos](docs/entenda-o-projeto.md).
 
-## Escopo do case
+## 📦 Escopo do case
 
 Entregue na `main` de cada repo:
 
@@ -24,9 +39,9 @@ Entregue na `main` de cada repo:
 - Frontend `lastro-web` (cadastro, login e painel com proposta e cartões), servido por nginx.
 - Um compose que sobe as dependências, os migrators, os 3 serviços e o frontend, com seed dos 3 perfis de demonstração.
 
-Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
+Fora desta entrega: os itens de [Próximos passos](#-próximos-passos).
 
-## Repositórios
+## 🧩 Repositórios
 
 | Repo                                                            | Responsabilidade                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -35,7 +50,7 @@ Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
 | [lastro-cards](https://github.com/tabskey/lastro-cards)         | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda                                                           |
 | [lastro-web](https://github.com/tabskey/lastro-web)             | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx)                                          |
 
-## Fluxo
+## 🔄 Fluxo
 
 Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral). Resumo:
 
@@ -46,11 +61,11 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 5. O usuário faz login (`POST /api/v1/auth/login`) e recebe um access token JWT.
 6. Com o token, consulta proposta e cartões por `GET` com o id do cliente. Só o dono do id enxerga o recurso. Enquanto não existem, a resposta é `404` (o fluxo é assíncrono).
 
-## Fluxograma
+## 📊 Fluxograma
 
 [docs/fluxograma.png](docs/fluxograma.png) (editável em [docs/fluxograma.drawio](docs/fluxograma.drawio)): serviços, RabbitMQ, bureau, DLQs, autenticação JWT e o frontend.
 
-## Como rodar
+## 🚀 Como rodar
 
 ### Subir tudo
 
@@ -151,7 +166,7 @@ Mensagens que esgotam as tentativas vão para `<Fila>_error` (`ClienteCadastrado
 
 [docs/demo.md](docs/demo.md): o fluxo feliz com os 3 perfis, o Mongo fora do ar com retry até a `_error` e o reprocessamento pela UI. A demo usa o `docker-compose.demo.yml`, que só comprime os intervalos de retry.
 
-## Decisões técnicas
+## 🧠 Decisões técnicas
 
 - **Um banco por serviço:** SQL Server no customers e no proposals; MongoDB no cards, com um documento por cliente.
 - **MassTransit + RabbitMQ**, com outbox transacional (EF Core) para não perder eventos. A entrega é at-least-once, então os consumidores deduplicam (inbox no proposals, índices únicos no cards).
@@ -165,13 +180,13 @@ Mensagens que esgotam as tentativas vão para `<Fila>_error` (`ClienteCadastrado
 
 Os motivos de cada decisão estão no [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Documentação
+## 📚 Documentação
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): arquitetura e decisões técnicas
 - [ROADMAP.md](ROADMAP.md): tickets e andamento
 - [DESIGN.md](DESIGN.md): design system
 
-## Contribuição e commits
+## 🤝 Contribuição e commits
 
 Commits seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo>): <resumo>`, em inglês, no imperativo. Exemplos deste projeto:
 
@@ -198,7 +213,7 @@ Escopos: `customers`, `proposals`, `cards`, `web`, `auth`, `infra`, `roadmap`, `
 - Ticket do próprio `lastro`: o `[x]` no `ROADMAP.md` vai no mesmo commit do ticket. Ticket de outro repo: o `[x]` vai num commit à parte no `lastro`, `docs(roadmap): mark T-XXX as done`.
 - Mudanças de escopo do roadmap (adicionar, remover, dividir ou reordenar tickets) passam por PR usando o [template](.github/pull_request_template.md).
 
-## Usuários de demonstração
+## 👥 Usuários de demonstração
 
 Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=true`), pelo mesmo fluxo do cadastro real. Os logins funcionam (veja "Ver o fluxo funcionando").
 
@@ -210,7 +225,7 @@ Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=tr
 
 O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).
 
-## Limitações conhecidas desta entrega
+## 🚧 Limitações conhecidas desta entrega
 
 - Não há JWKS: os serviços leem a chave pública de um arquivo, então a rotação de chaves é manual (o `kid` no header já prepara o caminho).
 - **Banco como `sa`:** no compose, as APIs se conectam ao SQL Server como `sa`. Em produção, cada serviço teria um usuário com permissão só no próprio banco (o migrator pode ter mais privilégio), senão um bug em um serviço alcança o banco do outro.
@@ -219,7 +234,7 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 - **Rate limit em memória:** com N instâncias, o limite efetivo vira N vezes o configurado.
 - **Sessão sem vida máxima:** cada rotação do refresh token renova as 24 h, então uma sessão em uso contínuo não expira (detalhe no README do `lastro-customers`).
 
-## Próximos passos
+## 🔭 Próximos passos
 
 Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHITECTURE.md](ARCHITECTURE.md) (§17 e §18):
 
