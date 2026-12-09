@@ -56,6 +56,14 @@
     {
       "name": "Cartões",
       "request": { "method": "GET", "url": "{{cardsUrl}}/api/v1/cartoes/{{clienteId}}" }
+    },
+    {
+      "name": "Pedir 2º cartão",
+      "request": {
+        "description": "Só a faixa 501–1000 tem direito a um 2º cartão: troque o perfil para premium. Responde 201 na primeira vez e 409 quando o cliente já está no máximo (basico responde 409 direto).",
+        "method": "POST",
+        "url": "{{cardsUrl}}/api/v1/cartoes/{{clienteId}}"
+      }
     }
   ]
 }
