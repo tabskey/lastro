@@ -179,7 +179,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [ ] **T-304 · Modo caos do bureau**
   - `Bureau:FailureRate` e `Bureau:LatencyMs`, desligados por padrão.
   - Testes com aleatoriedade injetável (sem flaky).
-- [ ] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
+- [x] **T-407 · `POST /api/v1/cartoes/{clienteId}` (cartão adicional)**
   - Responde `201` quando emite, `409` quando o cliente já atingiu o máximo e `404` quando não há proposta aprovada.
   - Update atômico: só adiciona o cartão se `cards.length < maxCards`.
   - Teste de concorrência: dois pedidos simultâneos não passam do máximo.
@@ -211,7 +211,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [x] **T-507 · Componente de cartão (HUD)**
   - Mostra nome, `•••• 1234`, validade e limite.
   - Responsivo e funcionando nos dois temas.
-- [ ] **T-508 · Botão "Pedir outro cartão"**
+- [x] **T-508 · Botão "Pedir outro cartão"**
   - Só aparece quando o cliente ainda tem direito a mais um.
   - Mostra estado de carregamento e trata o `409`.
 - [x] **T-509 · Imagem nginx**
@@ -219,7 +219,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [x] **Compose: frontend + nginx**
   - O compose completo (T-602) passa a subir o frontend.
   - IP real atrás do nginx: o nginx envia `X-Forwarded-For $proxy_add_x_forwarded_for` e os serviços recebem `ForwardedHeaders__KnownNetworks__0` = rede do compose. Sem isso, todo usuário cai no mesmo balde do rate limit.
-- [ ] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).
+- [x] **Demo: pedido do 2º cartão pela UI** (depende de T-407 e T-508).
 
 ---
 

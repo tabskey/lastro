@@ -14,7 +14,7 @@ Em breve.
 
 ## O que é
 
-Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe os cartões da faixa (1 ou 2). Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
+Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe o 1º cartão e, na faixa mais alta, pode pedir um 2º. Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
 
 Princípio guia: simples, explicável e realista. Este repo é a porta de entrada do projeto: visão geral, documentação e ambiente local.
 
@@ -24,7 +24,7 @@ Entregue na `main` de cada repo:
 
 - Cadastro de clientes com validação (CPF, idade, renda), rate limit por IP e publicação de `ClienteCadastrado` via outbox.
 - Proposta por score: bureau fake (fórmula renda/idade e CPFs de demonstração), política de faixas e publicação de `PropostaGerada` via outbox, com inbox contra duplicatas.
-- Emissão dos cartões da faixa (1 ou 2) no MongoDB, de forma idempotente.
+- Emissão do 1º cartão na aprovação, de forma idempotente, e do 2º sob demanda por `POST`, com update atômico no MongoDB.
 - Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error`, com reprocessamento pela UI do RabbitMQ.
 - Autenticação: login com JWT RS256, refresh com rotação e logout, política de senha pelo NIST SP 800-63B rev. 4 (com checagem no Have I Been Pwned).
 - Consulta de cliente, proposta e cartões por `GET`, com JWT e checagem de dono, e com CPF e número do cartão mascarados.
@@ -39,7 +39,7 @@ Fora desta entrega: os itens de [Próximos passos](#próximos-passos).
 |---|---|
 | [lastro-customers](https://github.com/tabskey/lastro-customers) | Cadastro de clientes, autenticação (login, refresh e logout com JWT) e seed de demonstração; publica `ClienteCadastrado` |
 | [lastro-proposals](https://github.com/tabskey/lastro-proposals) | Consome `ClienteCadastrado`, consulta o bureau (fake), gera a proposta e publica `PropostaGerada` |
-| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada` e emite os cartões da faixa (1 ou 2) |
+| [lastro-cards](https://github.com/tabskey/lastro-cards) | Consome `PropostaGerada`, emite o 1º cartão e o 2º sob demanda |
 | [lastro-web](https://github.com/tabskey/lastro-web) | Frontend: cadastro, login e painel (React + Vite + Tailwind, servido por nginx) |
 
 ## Fluxo
@@ -49,7 +49,7 @@ Diagrama completo em [ARCHITECTURE.md, seção 3](ARCHITECTURE.md#3-visão-geral
 1. O usuário se cadastra (`POST /api/v1/clientes`) e o customers publica `ClienteCadastrado`.
 2. O proposals consome o evento, consulta o score e aplica a política de crédito.
 3. O proposals salva a proposta e publica `PropostaGerada`.
-4. Se aprovada, o cards emite os cartões da faixa (1 ou 2).
+4. Se aprovada, o cards emite o 1º cartão. Na faixa 501–1000, o cliente pode pedir o 2º.
 5. O usuário faz login (`POST /api/v1/auth/login`) e recebe um access token JWT.
 6. Com o token, consulta proposta e cartões por `GET` com o id do cliente. Só o dono do id enxerga o recurso. Enquanto não existem, a resposta é `404` (o fluxo é assíncrono).
 
@@ -213,7 +213,7 @@ Criados pelo seed do `lastro-customers` quando o compose sobe (`Seed__Enabled=tr
 |---|---|---|---|
 | `negado@lastro.dev` | `demo-password-negado-123` | 80 | Proposta negada |
 | `basico@lastro.dev` | `demo-password-basico-123` | 350 | 1 cartão de R$ 1.000 |
-| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 2 cartões de R$ 5.000, emitidos de uma vez |
+| `premium@lastro.dev` | `demo-password-premium-123` | 820 | 1 cartão de R$ 5.000 e direito a pedir o 2º |
 
 O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. Para uma demo limpa, suba de um volume novo (`docker compose down -v`, que apaga todos os dados locais).
 
@@ -225,7 +225,6 @@ O seed só cria um perfil se nenhum outro registro usar o mesmo CPF ou e-mail. P
 
 Detalhados no [ROADMAP.md](ROADMAP.md) (seção "Próximos passos") e no [ARCHITECTURE.md](ARCHITECTURE.md) (§17 e §18):
 
-- **2º cartão sob demanda:** a faixa 501–1000 emite 1 cartão e o cliente pede o 2º (T-407, T-508).
 - **Modo caos do bureau** e perfil `chaos` no compose, para demonstrar a resiliência sob falhas aleatórias (T-304).
 - **JWKS e rotação de chaves:** publicar a chave pública por um endpoint JWKS, em vez de arquivo, para rotacionar sem reiniciar os serviços.
 - **Produção:** IdP dedicado (Keycloak, Entra ID), bureau real via HTTP com Polly, deploy em nuvem e imagens multi-arquitetura.

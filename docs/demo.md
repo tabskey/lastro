@@ -1,6 +1,6 @@
 # Roteiro de demonstração
 
-Cerca de 10 minutos: o fluxo feliz com os 3 perfis de seed, uma falha no MongoDB com retry até a fila `_error` e o reprocessamento pela UI do RabbitMQ.
+Cerca de 10 minutos: o fluxo feliz com os 3 perfis de seed, uma falha no MongoDB com retry até a fila `_error`, o reprocessamento pela UI do RabbitMQ e o pedido do 2º cartão pela UI.
 
 ## 0. Preparar (antes da apresentação)
 
@@ -41,7 +41,7 @@ curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/<
 |---|---|---|
 | `negado` (score 80) | `Denied` | `404`: nenhum cartão |
 | `basico` (score 350) | `Approved`, 1 × R$ 1.000 | 1 cartão `**** **** **** NNNN` |
-| `premium` (score 820) | `Approved`, 2 × R$ 5.000 | 2 cartões, emitidos de uma vez |
+| `premium` (score 820) | `Approved`, 2 × R$ 5.000 | 1 cartão; o 2º sai pelo `POST /api/v1/cartoes/<id>` |
 
 Pontos para comentar:
 
@@ -97,12 +97,39 @@ Frase para dizer ao vivo:
 
 1. Religue o Mongo: `docker compose start mongodb`.
 2. No painel: **Queues** → `PropostaGerada_error` → seção **Move messages** → destino `PropostaGerada` → **Move messages**.
-3. O log do cards mostra `Issued 2 cards for customer <id>`, e `GET /api/v1/cartoes/<id>` devolve os 2 cartões. Use o `TOKEN_FALHA` nessa consulta.
+3. O log do cards mostra `Issued first card for customer <id>`, e `GET /api/v1/cartoes/<id>` devolve o 1º cartão. Use o `TOKEN_FALHA` nessa consulta.
 
 Pontos para comentar:
 
 - O botão usa os plugins shovel, habilitados na imagem do RabbitMQ (`infra/rabbitmq`).
 - O reprocessamento é idempotente: se a mensagem for movida duas vezes, o cards loga `already processed; ignoring` e não emite cartão de novo.
+
+## 4. Pedido do 2º cartão pela UI
+
+O `premium` tem direito a 2 cartões, mas a aprovação emite só o 1º. O 2º é pedido pelo cliente.
+
+1. Abra http://localhost:5180 e entre com `premium@lastro.dev` (senha no [README](../README.md#usuários-de-demonstração)).
+2. O painel mostra o 1º cartão e, abaixo dele, um espaço tracejado com **+** e "Pedir outro cartão".
+3. Clique nele: o texto muda para "Pedindo cartão…", o 2º cartão aparece e o espaço tracejado some, porque o cliente chegou ao máximo.
+4. Entre com `basico@lastro.dev`: ele tem direito a 1 cartão, então o espaço tracejado não aparece.
+
+Pela API, o mesmo pedido responde `201` na primeira vez e `409` quando o cliente já está no máximo:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:5171/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"premium@lastro.dev","password":"demo-password-premium-123"}' | jq -r .accessToken)
+ID=$(echo "$TOKEN" | jq -rR 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson.sub')
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/$ID | jq .remainingCards   # 1
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/$ID   # 201
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer $TOKEN" http://localhost:5175/api/v1/cartoes/$ID   # 409
+```
+
+O pedido só funciona uma vez por perfil. Para repetir a demo, suba de um volume novo (passo 0).
+
+Pontos para comentar:
+
+- Dois cliques ao mesmo tempo não geram 3 cartões: o Mongo só adiciona o cartão se `cards.length < maxCards`, numa única operação atômica (`$expr` + `$push`). Um teste com MongoDB real (Testcontainers) dispara 10 pedidos simultâneos e só 1 passa.
+- O `POST` exige o token do dono, como os GETs: com o token de outro cliente, responde `404`.
 
 ## Pelo navegador (opcional)
 
