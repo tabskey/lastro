@@ -2,16 +2,6 @@
 
 Fluxo de concessão de crédito em microsserviços: cadastro, proposta por score e cartões, ligados por mensageria assíncrona.
 
-## Telas
-
-<!-- Prints e GIF das telas entram aqui (sem arquivos ainda):
-![Cadastro](docs/images/cadastro.png)
-![Painel](docs/images/painel.png)
-![Fluxo](docs/images/fluxo.gif)
--->
-
-Em breve.
-
 ## O que é
 
 Simulação de um fluxo de concessão de crédito: o cliente se cadastra, recebe uma proposta baseada em score e, se aprovado, recebe o 1º cartão e, na faixa mais alta, pode pedir um 2º. Os serviços se comunicam por mensageria assíncrona (RabbitMQ), com outbox para não perder eventos.
@@ -25,7 +15,8 @@ Entregue na `main` de cada repo:
 - Cadastro de clientes com validação (CPF, idade, renda), rate limit por IP e publicação de `ClienteCadastrado` via outbox.
 - Proposta por score: bureau fake (fórmula renda/idade e CPFs de demonstração), política de faixas e publicação de `PropostaGerada` via outbox, com inbox contra duplicatas.
 - Emissão do 1º cartão na aprovação, de forma idempotente, e do 2º sob demanda por `POST`, com update atômico no MongoDB.
-- Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error`, com reprocessamento pela UI do RabbitMQ.
+  O case diz "até 2 cartões" na faixa 501–1000: o 1º é emitido na aprovação e o 2º sob demanda (`POST /api/v1/cartoes/{clienteId}`). A proposta já carrega `MaxCards = 2`, então emitir os dois automaticamente seria uma mudança pontual no consumer.
+- Resiliência em todos os consumidores: retry, redelivery com atraso, Kill Switch e filas `_error` (dead-letter queues do MassTransit), com reprocessamento pela UI do RabbitMQ.
 - Autenticação: login com JWT RS256, refresh com rotação e logout, política de senha pelo NIST SP 800-63B rev. 4 (com checagem no Have I Been Pwned).
 - Consulta de cliente, proposta e cartões por `GET`, com JWT e checagem de dono, e com CPF e número do cartão mascarados.
 - Frontend `lastro-web` (cadastro, login e painel com proposta e cartões), servido por nginx.
