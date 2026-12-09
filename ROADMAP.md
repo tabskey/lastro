@@ -211,7 +211,7 @@ As chaves de dev são `0600` e pertencem ao usuário do host, mas as imagens .NE
 - [x] **T-507 · Componente de cartão (HUD)**
   - Mostra nome, `•••• 1234`, validade e limite.
   - Responsivo e funcionando nos dois temas.
-- [ ] **T-508 · Botão "Pedir outro cartão"**
+- [x] **T-508 · Botão "Pedir outro cartão"**
   - Só aparece quando o cliente ainda tem direito a mais um.
   - Mostra estado de carregamento e trata o `409`.
 - [x] **T-509 · Imagem nginx**
